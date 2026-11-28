@@ -1,0 +1,229 @@
+// Optional end-to-end check using Chromium's DevTools protocol and Node 24.
+import { spawn } from "node:child_process";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+const chrome = process.env.CHROME_BIN;
+if (!chrome) throw new Error("Set CHROME_BIN to a Chromium executable.");
+const temporary = await mkdtemp(join(tmpdir(), "curfew-browser-"));
+const server = spawn(
+  "python",
+  ["-m", "http.server", "18883", "--bind", "127.0.0.1"],
+  { stdio: "ignore" },
+);
+const browser = spawn(
+  chrome,
+  [
+    "--headless",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--remote-debugging-port=19229",
+    `--user-data-dir=${temporary}`,
+    "about:blank",
+  ],
+  { stdio: "ignore" },
+);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let socket;
+try {
+  let targets;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      targets = await (await fetch("http://127.0.0.1:19229/json/list")).json();
+      break;
+    } catch {
+      await sleep(100);
+    }
+  }
+  assert(targets, "Chromium did not start");
+  socket = new WebSocket(
+    targets.find((t) => t.type === "page").webSocketDebuggerUrl,
+  );
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  let sequence = 0;
+  const pending = new Map();
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id) {
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) entry.reject(message.error);
+      else entry.resolve(message.result);
+    }
+  };
+  function call(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const response = await call("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (response.exceptionDetails)
+      throw new Error(JSON.stringify(response.exceptionDetails));
+    return response.result.value;
+  }
+  async function until(expression, seconds = 120) {
+    for (let i = 0; i < seconds * 2; i++) {
+      if (await evaluate(expression)) return;
+      await sleep(500);
+    }
+    throw new Error(
+      `Timed out: ${expression}; status: ${await evaluate('document.getElementById("status")?.textContent')}`,
+    );
+  }
+  await call("Page.enable");
+  const downloads = join(temporary, "downloads");
+  await mkdir(downloads);
+  await call("Browser.setDownloadBehavior", {
+    behavior: "allow",
+    downloadPath: downloads,
+  });
+  await call("Page.navigate", { url: "http://127.0.0.1:18883/dist/" });
+  await until(
+    'document.getElementById("status")?.textContent.includes("Fit complete")',
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll(".result").length'),
+    2,
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll(".exports button").length'),
+    6,
+  );
+  assert.equal(
+    await evaluate('document.getElementById("plot").data.length'),
+    3,
+  );
+  await evaluate(
+    'document.querySelectorAll(".exports button")[0].click();document.querySelectorAll(".exports button")[1].click();document.querySelectorAll(".exports button")[2].click()',
+  );
+  for (let i = 0; i < 50; i++) {
+    if (
+      (await readdir(downloads)).filter((name) => !name.endsWith(".crdownload"))
+        .length >= 3
+    )
+      break;
+    await sleep(100);
+  }
+  assert.match(
+    await readFile(join(downloads, "linear-parameters.csv"), "utf8"),
+    /slope,/,
+  );
+  assert.equal(
+    JSON.parse(await readFile(join(downloads, "linear-results.json"), "utf8"))
+      .model,
+    "linear",
+  );
+  assert.match(
+    await readFile(join(downloads, "linear-fitted.csv"), "utf8"),
+    /^x,y,fitted,residual/,
+  );
+
+  await evaluate(
+    'document.getElementById("data").value="X Y\\n1 bad";document.getElementById("data").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").classList.contains("error")',
+    15,
+  );
+  assert.match(
+    await evaluate('document.getElementById("status").textContent'),
+    /Line 2/,
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll(".exports button").length'),
+    0,
+  );
+  await evaluate(
+    'document.getElementById("sample").click();document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    20,
+  );
+  const csvFile = join(temporary, "observations.csv");
+  await writeFile(csvFile, "label,X,Y\na,1,3\nb,2,5\nc,3,7\nd,4,9\ne,5,11");
+  const dom = await call("DOM.getDocument");
+  const input = await call("DOM.querySelector", {
+    nodeId: dom.root.nodeId,
+    selector: "#upload",
+  });
+  await call("DOM.setFileInputFiles", {
+    nodeId: input.nodeId,
+    files: [csvFile],
+  });
+  await until('document.getElementById("format").value === "csv"', 10);
+  await evaluate(
+    'document.getElementById("x-column").value="X";document.getElementById("y-column").value="Y";document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    20,
+  );
+  assert.equal(
+    await evaluate('document.getElementById("count").textContent'),
+    "5 observations",
+  );
+  await evaluate(
+    'Plotly.downloadImage(document.getElementById("plot"),{format:"png",filename:"curfew-check"})',
+  );
+  for (let i = 0; i < 50; i++) {
+    try {
+      await readFile(join(downloads, "curfew-check.png"));
+      break;
+    } catch {
+      await sleep(100);
+    }
+  }
+  assert((await readFile(join(downloads, "curfew-check.png"))).length > 1000);
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await sleep(500);
+  assert(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    "Mobile page overflows",
+  );
+  await call("Page.navigate", { url: "http://127.0.0.1:18883/dist/" });
+  await until(
+    'document.getElementById("status")?.textContent.includes("Fit complete")',
+  );
+  await sleep(500);
+  assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+  if (process.env.SCREENSHOT) {
+    const result = await call("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: true,
+    });
+    await writeFile(process.env.SCREENSHOT, Buffer.from(result.data, "base64"));
+  }
+  console.log(
+    "Browser checks passed: project subpath, Pyodide/SciPy fit, plots, exports, invalid data, recovery, mobile layout.",
+  );
+} finally {
+  socket?.close();
+  browser.kill();
+  server.kill();
+  await sleep(500);
+  await rm(temporary, { recursive: true, force: true });
+}
