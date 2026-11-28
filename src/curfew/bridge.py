@@ -60,7 +60,18 @@ def run(payload):
                     specification.get("expression"), specification.get("parameters")
                 )
                 initial = specification.get("initial")
-            result = fit(data, model, degree=request.get("degree", 2), initial=initial)
+            settings = request.get("model_options", {}).get(name, {})
+            if not isinstance(settings, dict):
+                raise ValueError("Model options must be an object.")
+            result = fit(
+                data,
+                model,
+                degree=request.get("degree", 2),
+                initial=settings.get("initial", initial),
+                bounds=settings.get("bounds"),
+                fixed=settings.get("fixed"),
+                starts=settings.get("starts", 1),
+            )
             grid = np.linspace(float(np.min(data.x)), float(np.max(data.x)), 300)
             item.update(
                 equation=result.model.equation,
@@ -70,6 +81,9 @@ def run(payload):
                 reduced_chi2=result.reduced_chi2,
                 dof=result.dof,
                 method=result.method,
+                fixed=result.fixed,
+                active_bounds=result.active_bounds,
+                start_diagnostics=result.start_diagnostics,
                 adjusted_x=result.adjusted_x.tolist(),
                 adjusted_fitted=result.adjusted_fitted.tolist(),
                 parameters=dict(zip(result.model.parameters, result.parameters.tolist())),

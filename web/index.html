@@ -146,6 +146,34 @@ a * exp(b*x) + c</textarea>
               max="6"
               value="2"
           /></label>
+          <details id="advanced-fit">
+            <summary>Advanced fit settings</summary>
+            <label
+              >Configure model<select id="config-model">
+                <option value="linear">Linear</option>
+                <option value="polynomial">Polynomial</option>
+                <option value="exponential">Exponential</option>
+                <option value="logarithmic">Logarithmic</option>
+                <option value="power">Power law</option>
+                <option value="gaussian">Gaussian</option>
+                <option value="custom">Custom</option>
+              </select></label
+            >
+            <div class="table-scroll" id="parameter-controls"></div>
+            <label
+              >Starting points<input
+                id="config-starts"
+                type="number"
+                min="1"
+                max="8"
+                value="1"
+            /></label>
+            <p class="hint">
+              Blank values use automatic estimates and unbounded parameters.
+              Fixed values reduce the number of fitted parameters.
+            </p>
+            <p id="configuration-error" class="warning" role="status"></p>
+          </details>
           <button class="primary" id="fit" disabled>Preparing Python…</button
           ><button id="suggest" disabled>Suggest models</button
           ><button id="cancel" hidden>Cancel</button>

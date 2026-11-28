@@ -1,7 +1,7 @@
 """Unweighted and uncertainty-aware least-squares fitting with explicit convergence diagnostics."""
 
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.optimize import OptimizeWarning, curve_fit, least_squares
@@ -27,6 +27,9 @@ class FitResult:
     method: str
     adjusted_x: np.ndarray
     adjusted_fitted: np.ndarray
+    fixed: dict = field(default_factory=dict)
+    active_bounds: list = field(default_factory=list)
+    start_diagnostics: list = field(default_factory=list)
 
 
 def _initial(model, x, y):
@@ -45,7 +48,15 @@ def _initial(model, x, y):
     return np.ones(len(model.parameters))
 
 
-def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluations=10000):
+def _fit_once(
+    data: Dataset,
+    name: str | Model,
+    *,
+    degree=2,
+    initial=None,
+    max_evaluations=10000,
+    parameter_bounds=None,
+):
     model = get_model(name, degree) if isinstance(name, str) else name
     name = model.name
     x, y = data.x, data.y
@@ -61,12 +72,13 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
     method = "Unweighted (unit σy)" if data.sigma_y is None else "Y-weighted least squares"
     try:
         if data.sigma_x is not None:
-            seed = fit(
+            seed = _fit_once(
                 Dataset(x, y, sigma_y=data.sigma_y),
                 model,
                 degree=degree,
                 initial=initial,
                 max_evaluations=max_evaluations,
+                parameter_bounds=parameter_bounds,
             )
             notes.extend(seed.warnings)
             n = len(x)
@@ -81,8 +93,10 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
             lower, upper = np.full(count + n, -np.inf), np.full(count + n, np.inf)
             if name == "gaussian":
                 lower[2] = np.finfo(float).eps
-            if name in ("power", "logarithmic"):
+            if getattr(model, "source", model).name in ("power", "logarithmic"):
                 lower[count:] = (np.finfo(float).eps - x) / data.sigma_x
+            if parameter_bounds is not None:
+                lower[:count], upper[:count] = parameter_bounds
             sparsity = lil_matrix((2 * n, count + n), dtype=int)
             sparsity[np.arange(n), count + np.arange(n)] = 1
             sparsity[n:, :count] = 1
@@ -103,6 +117,8 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
             parameters = optimum.x[:count]
             adjusted_x = x + data.sigma_x * optimum.x[count:]
             method = "X/Y errors-in-variables"
+        elif count == 0:
+            parameters = np.empty(0)
         elif name in ("linear", "polynomial", "logarithmic"):
             if name == "logarithmic":
                 model.evaluate(x, [1, 0])
@@ -133,6 +149,8 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
             lower, upper = np.full(count, -np.inf), np.full(count, np.inf)
             if name == "gaussian":
                 lower[2] = np.finfo(float).eps
+            if parameter_bounds is not None:
+                lower, upper = parameter_bounds
             with warnings.catch_warnings(record=True) as captured:
                 warnings.simplefilter("always", OptimizeWarning)
                 parameters, _ = curve_fit(
@@ -169,3 +187,162 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
         adjusted_x,
         adjusted_fitted,
     )
+
+
+@dataclass(frozen=True)
+class _ConfiguredModel(Model):
+    source: Model
+    template: np.ndarray
+    indices: tuple
+
+    def expand(self, parameters):
+        values = self.template.copy()
+        values[list(self.indices)] = parameters
+        return values
+
+    def evaluate(self, x, parameters):
+        return self.source.evaluate(x, self.expand(parameters))
+
+
+def fit(
+    data: Dataset,
+    name: str | Model,
+    *,
+    degree=2,
+    initial=None,
+    max_evaluations=10000,
+    bounds=None,
+    fixed=None,
+    starts=1,
+):
+    """Fit with optional named bounds, fixed values and deterministic multistart."""
+    if isinstance(starts, bool) or not isinstance(starts, int) or not 1 <= starts <= 8:
+        raise FitError("Starting points must be an integer from 1 to 8.")
+    model = get_model(name, degree) if isinstance(name, str) else name
+    if not bounds and not fixed and starts == 1 and not isinstance(initial, dict):
+        result = _fit_once(
+            data, model, degree=degree, initial=initial, max_evaluations=max_evaluations
+        )
+        result.start_diagnostics = [{"start": 1, "chi2": result.chi2, "error": None}]
+        return result
+    bounds = {} if bounds is None else bounds
+    fixed = {} if fixed is None else fixed
+    if not isinstance(bounds, dict) or not isinstance(fixed, dict):
+        raise FitError("Bounds and fixed values must be mappings keyed by parameter name.")
+    names = model.parameters
+    if (set(bounds) | set(fixed)) - set(names):
+        raise FitError("Unknown parameter in bounds or fixed values.")
+    if isinstance(initial, dict) and set(initial) - set(names):
+        raise FitError("Unknown parameter in initial values.")
+    try:
+        if initial is None or isinstance(initial, dict):
+            try:
+                guess = _fit_once(
+                    data, model, degree=degree, max_evaluations=max_evaluations
+                ).parameters
+            except (ValueError, FloatingPointError):
+                guess = np.asarray(_initial(model, data.x, data.y), dtype=float)
+            if isinstance(initial, dict):
+                for key, value in initial.items():
+                    guess[names.index(key)] = float(value)
+        else:
+            guess = np.asarray(initial, dtype=float).copy()
+        if guess.shape != (len(names),) or not np.all(np.isfinite(guess)):
+            raise FitError("Provide one finite initial value per parameter.")
+        lower = np.full(len(names), -np.inf)
+        upper = np.full(len(names), np.inf)
+        if model.name == "gaussian":
+            lower[2] = np.finfo(float).eps
+        for key, pair in bounds.items():
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise FitError("Each bound must contain a lower and upper value (or null).")
+            i = names.index(key)
+            lo, hi = pair
+            if lo is not None:
+                if not np.isfinite(float(lo)):
+                    raise FitError("Bounds must be finite or null.")
+                lower[i] = max(lower[i], float(lo))
+            if hi is not None:
+                if not np.isfinite(float(hi)):
+                    raise FitError("Bounds must be finite or null.")
+                upper[i] = float(hi)
+        if np.any(lower >= upper):
+            raise FitError(
+                "Each lower bound must be below its upper bound; use Fixed for exact values."
+            )
+        for key, value in fixed.items():
+            guess[names.index(key)] = float(value)
+        if not np.all(np.isfinite(guess)):
+            raise FitError("Fixed values must be finite.")
+        for i, key in enumerate(names):
+            if guess[i] < lower[i] or guess[i] > upper[i]:
+                if key in fixed or initial is not None:
+                    raise FitError(f"{key} initial/fixed value is outside its bounds.")
+                if np.isfinite(lower[i]) and np.isfinite(upper[i]):
+                    guess[i] = (lower[i] + upper[i]) / 2
+                elif np.isfinite(lower[i]):
+                    guess[i] = lower[i] + 1
+                else:
+                    guess[i] = upper[i] - 1
+        indices = tuple(i for i, key in enumerate(names) if key not in fixed)
+        configured = _ConfiguredModel(
+            "configured", tuple(names[i] for i in indices), model.equation, model, guess, indices
+        )
+        lo, hi = lower[list(indices)], upper[list(indices)]
+        rng = np.random.default_rng(0)
+        results = []
+        attempts = []
+        for attempt in range(starts):
+            seed = guess[list(indices)].copy()
+            if attempt:
+                seed += rng.normal(size=len(seed)) * np.maximum(np.abs(seed), 1.0)
+                for i in range(len(seed)):
+                    if np.isfinite(lo[i]):
+                        seed[i] = max(seed[i], lo[i] + 1e-8 * max(abs(lo[i]), 1))
+                    if np.isfinite(hi[i]):
+                        seed[i] = min(seed[i], hi[i] - 1e-8 * max(abs(hi[i]), 1))
+            try:
+                candidate = _fit_once(
+                    data,
+                    configured,
+                    initial=seed,
+                    max_evaluations=max_evaluations,
+                    parameter_bounds=(lo, hi),
+                )
+                candidate.parameters = configured.expand(candidate.parameters)
+                candidate.model = model
+                candidate.fixed = dict(fixed)
+                candidate.active_bounds = [
+                    key
+                    for i, key in enumerate(names)
+                    if key not in fixed
+                    and (
+                        (
+                            np.isfinite(lower[i])
+                            and abs(candidate.parameters[i] - lower[i])
+                            < 1e-6 * max(abs(lower[i]), 1)
+                        )
+                        or (
+                            np.isfinite(upper[i])
+                            and abs(candidate.parameters[i] - upper[i])
+                            < 1e-6 * max(abs(upper[i]), 1)
+                        )
+                    )
+                ]
+                results.append(candidate)
+                attempts.append({"start": attempt + 1, "chi2": candidate.chi2, "error": None})
+            except (ValueError, FloatingPointError) as error:
+                attempts.append({"start": attempt + 1, "chi2": None, "error": str(error)})
+        if not results:
+            raise FitError("All starting points failed: " + attempts[0]["error"])
+        result = min(results, key=lambda item: item.chi2)
+        result.start_diagnostics = attempts
+        if len(results) > 1 and max(item.chi2 for item in results) > result.chi2 + max(
+            0.01 * result.chi2, 1e-10
+        ):
+            result.warnings.append(
+                "Different starting points reached different objective values; inspect the start diagnostics."
+            )
+        return result
+    except (TypeError, ValueError, OverflowError) as error:
+        raise FitError(str(error)) from error

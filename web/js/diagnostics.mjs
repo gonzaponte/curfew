@@ -35,6 +35,19 @@ export function drawDiagnostics() {
   root.replaceChildren();
   const inference = result.inference;
   if (inference) {
+    if (result.start_diagnostics?.length) {
+      const detail = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Starting-point outcomes";
+      detail.append(summary);
+      result.start_diagnostics.forEach((item) => {
+        const p = document.createElement("p");
+        p.className = "hint";
+        p.textContent = `Start ${item.start}: ${item.error || "χ² = " + item.chi2.toPrecision(6)}`;
+        detail.append(p);
+      });
+      root.append(detail);
+    }
     const title = document.createElement("h3");
     title.textContent = "Parameter uncertainty";
     root.append(title);

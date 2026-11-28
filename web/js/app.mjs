@@ -1,3 +1,4 @@
+import { setupConfiguration, modelOptions } from "./configuration.mjs";
 import { setupTabs } from "./tabs.mjs";
 import { setDiagnostics, drawDiagnostics } from "./diagnostics.mjs";
 import { draw } from "./plot.mjs";
@@ -54,6 +55,10 @@ function run(action = "fit") {
   const models = [...document.querySelectorAll("#models input:checked")].map(
     (el) => el.value,
   );
+  if (action === "fit" && $("configuration-error").textContent) {
+    status($("configuration-error").textContent, true);
+    return;
+  }
   if (action === "fit" && !models.length) {
     status("Select at least one model.", true);
     return;
@@ -74,6 +79,7 @@ function run(action = "fit") {
   );
   worker.postMessage({
     action,
+    model_options: modelOptions(),
     text: $("data").value,
     format: $("format").value,
     header: $("header").checked,
@@ -231,6 +237,7 @@ $("band-mode").onchange = () => {
       { sigma_x: latestResult.sigma_x, sigma_y: latestResult.sigma_y },
     );
 };
+setupConfiguration();
 setupTabs();
 $("diagnostic-model").onchange = drawDiagnostics;
 $("diagnostic-mode").onchange = drawDiagnostics;

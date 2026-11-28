@@ -552,3 +552,16 @@ a:focus-visible {
   height: 430px;
   min-width: 0;
 }
+#advanced-fit {
+  margin: 18px 0;
+}
+#parameter-controls {
+  max-width: 100%;
+}
+#parameter-controls input:not([type="checkbox"]) {
+  min-width: 90px;
+}
+.band-control {
+  max-width: 260px;
+  margin: 0 0 8px auto;
+}
