@@ -14,6 +14,7 @@
       ];
     in
     {
+      packages.x86_64-linux.browser = nixpkgs.legacyPackages.x86_64-linux.chromium;
       devShells = nixpkgs.lib.genAttrs systems (
         system:
         let

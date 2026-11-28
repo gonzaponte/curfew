@@ -372,6 +372,126 @@ try {
     'document.getElementById("status").textContent.includes("Fit complete")',
     30,
   );
+  // Tabbed diagnostics and optional bands.
+  await evaluate('document.getElementById("tab-diagnostics").click()');
+  await until('document.getElementById("residual-plot").data?.length>0', 10);
+  assert.match(
+    await evaluate('document.getElementById("inference").textContent'),
+    /Parameter uncertainty/,
+  );
+  await evaluate(
+    'document.getElementById("tab-fit").click();document.getElementById("band-mode").value="confidence";document.getElementById("band-mode").dispatchEvent(new Event("change"))',
+  );
+  await sleep(300);
+  assert(
+    await evaluate(
+      'document.getElementById("plot").data.some(trace=>trace.fill==="tonexty")',
+    ),
+  );
+  await evaluate(
+    'document.getElementById("band-mode").value="none";document.getElementById("band-mode").dispatchEvent(new Event("change"))',
+  );
+  // Editable preview rejects invalid cells and blocks unapplied edits.
+  await evaluate(
+    'document.getElementById("tab-data").click();document.getElementById("data").value="X,Y\\n0,1\\n1,bad\\n2,5\\n3,7\\n4,9";document.getElementById("format").value="csv";document.getElementById("data").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("preview-data").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Data preview ready")',
+    15,
+  );
+  assert.equal(
+    await evaluate(
+      'document.querySelectorAll("#data-preview [aria-invalid=true]").length',
+    ),
+    1,
+  );
+  await evaluate(
+    'const cell=document.querySelector("#data-preview [aria-invalid=true]");cell.value="3";cell.dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
+  );
+  assert.match(
+    await evaluate('document.getElementById("status").textContent'),
+    /Apply table edits/,
+  );
+  await evaluate('document.getElementById("apply-data").click()');
+  await until(
+    'document.getElementById("status").textContent.includes("Data preview ready")',
+    15,
+  );
+  assert.equal(
+    await evaluate(
+      'document.querySelectorAll("#data-preview [aria-invalid=true]").length',
+    ),
+    0,
+  );
+  // Bounds, fixed parameters, units and multiple starts survive a session roundtrip.
+  await evaluate(
+    'document.getElementById("x-label").value="Time";document.getElementById("x-unit").value="s";document.querySelectorAll("#models input").forEach(el=>el.checked=el.value==="linear");document.getElementById("config-model").value="linear";document.getElementById("config-model").dispatchEvent(new Event("change"));document.querySelector("[data-parameter=intercept][data-setting=initial]").value="1";document.querySelector("[data-parameter=intercept][data-setting=fixed]").checked=true;document.querySelector("[data-parameter=slope][data-setting=lower]").value="0";document.querySelector("[data-parameter=slope][data-setting=upper]").value="3";document.getElementById("config-starts").value="3";document.getElementById("config-starts").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    30,
+  );
+  assert.equal(
+    await evaluate('document.getElementById("plot").layout.xaxis.title.text'),
+    "Time (s)",
+  );
+  await evaluate(
+    'document.getElementById("tab-session").click();document.getElementById("save-session").click()',
+  );
+  await until(
+    'document.getElementById("session-status").textContent.includes("Session saved")',
+    10,
+  );
+  const sessionFile = join(downloads, "curfew-session.json");
+  const savedSession = JSON.parse(await readFile(sessionFile, "utf8"));
+  assert.equal(
+    savedSession.settings.request.model_options.linear.fixed.intercept,
+    1,
+  );
+  assert.equal(savedSession.results.results[0].dof, 4);
+  assert.equal(savedSession.results.results[0].start_diagnostics.length, 3);
+  assert(savedSession.provenance.runtime.scipy);
+  await evaluate('document.getElementById("sample").click()');
+  const sessionDOM = await call("DOM.getDocument");
+  const sessionInput = await call("DOM.querySelector", {
+    nodeId: sessionDOM.root.nodeId,
+    selector: "#load-session",
+  });
+  await call("DOM.setFileInputFiles", {
+    nodeId: sessionInput.nodeId,
+    files: [sessionFile],
+  });
+  await until(
+    'document.getElementById("session-status").textContent.includes("Session restored")',
+    15,
+  );
+  assert.equal(await evaluate('document.getElementById("x-unit").value'), "s");
+  assert.equal(
+    await evaluate('document.getElementById("plot").layout.xaxis.title.text'),
+    "Time (s)",
+  );
+  const restoredData = await evaluate('document.getElementById("data").value');
+  const malformed = join(temporary, "bad-session.json");
+  await writeFile(
+    malformed,
+    JSON.stringify({ ...savedSession, schema_version: 99 }),
+  );
+  await call("DOM.setFileInputFiles", {
+    nodeId: sessionInput.nodeId,
+    files: [malformed],
+  });
+  await until(
+    'document.getElementById("session-status").textContent.includes("Invalid session")',
+    10,
+  );
+  assert.equal(
+    await evaluate('document.getElementById("data").value'),
+    restoredData,
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll(".result").length'),
+    1,
+  );
   await call("Emulation.setDeviceMetricsOverride", {
     width: 390,
     height: 844,
