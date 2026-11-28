@@ -35,7 +35,7 @@ export function drawDiagnostics() {
   root.replaceChildren();
   const inference = result.inference;
   if (inference) {
-    if (result.start_diagnostics?.length) {
+    if (result.start_diagnostics?.length > 1) {
       const detail = document.createElement("details");
       const summary = document.createElement("summary");
       summary.textContent = "Starting-point outcomes";

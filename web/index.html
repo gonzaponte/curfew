@@ -251,22 +251,24 @@ a * exp(b*x) + c</textarea>
                   header</label
                 >
               </div>
-              <div class="pair">
-                <label
-                  >X column<input
-                    id="x-column"
-                    value="0"
-                    placeholder="Index or header name" /></label
-                ><label
-                  >Y column<input
-                    id="y-column"
-                    value="1"
-                    placeholder="Index or header name"
-                /></label>
+              <div id="csv-column-settings" hidden>
+                <div class="pair">
+                  <label
+                    >X column<input
+                      id="x-column"
+                      value="0"
+                      placeholder="Index or header name" /></label
+                  ><label
+                    >Y column<input
+                      id="y-column"
+                      value="1"
+                      placeholder="Index or header name"
+                  /></label>
+                </div>
+                <p class="hint">
+                  CSV columns: zero-based index or exact header name.
+                </p>
               </div>
-              <p class="hint">
-                CSV columns: zero-based index or exact header name.
-              </p>
               <label for="uncertainties">Measurement uncertainties (1σ)</label>
               <select id="uncertainties">
                 <option value="none">None</option>

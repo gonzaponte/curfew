@@ -6,6 +6,21 @@ const names = {
   power: ["amplitude", "exponent"],
   gaussian: ["amplitude", "center", "sigma", "baseline"],
 };
+export function pruneOptions(option, parameters) {
+  const result = structuredClone(option);
+  result.starts ??= 1;
+  for (const key of ["initial", "fixed", "bounds"])
+    if (result[key]) {
+      result[key] = Object.fromEntries(
+        Object.entries(result[key]).filter(([name]) =>
+          parameters.includes(name),
+        ),
+      );
+      if (key === "initial" && !Object.keys(result[key]).length)
+        delete result[key];
+    }
+  return result;
+}
 export function modelOptions() {
   return structuredClone(settings);
 }
@@ -44,7 +59,10 @@ export function renderConfiguration() {
     head.append(th);
   }
   table.append(head);
-  const option = settings[model] || {};
+  const option = (settings[model] = pruneOptions(
+    settings[model] || {},
+    parameters,
+  ));
   for (const name of parameters) {
     const tr = document.createElement("tr");
     const label = document.createElement("th");

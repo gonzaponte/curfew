@@ -290,6 +290,7 @@ document.querySelectorAll(".inputs").forEach((container) =>
   }),
 );
 function updateUncertainties() {
+  $("csv-column-settings").hidden = $("format").value !== "csv";
   const mode = $("uncertainties").value;
   $("uncertainty-columns").hidden =
     mode === "none" || $("format").value !== "csv";

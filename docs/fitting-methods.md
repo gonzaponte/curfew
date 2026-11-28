@@ -139,15 +139,22 @@ models and all uncertainty modes. Settings are per model, not per dataset.
 
 Choose one to eight deterministic starting points. Each is independently fitted;
 the converged result with lowest χ² is retained, failed starts remain recorded,
-and substantially different objective values produce a warning. Start outcomes
+and substantially different objectives or similar objectives with different
+parameter solutions produce a warning. Start outcomes include fitted parameter
+vectors. Bound activity checks scale with parameter magnitudes. Start outcomes
 are available under Diagnostics. Multiple starts do not certify a global minimum.
 
 Python example:
 
 ```python
-result = fit(dataset, "exponential", initial={"amplitude": 2, "rate": -0.5},
-             bounds={"amplitude": [0, None], "rate": [None, 0]},
-             fixed={}, starts=4)
+result = fit(
+    dataset,
+    "exponential",
+    initial={"amplitude": 2, "rate": -0.5},
+    bounds={"amplitude": [0, None], "rate": [None, 0]},
+    fixed={},
+    starts=4,
+)
 ```
 
 ## Model suggestions

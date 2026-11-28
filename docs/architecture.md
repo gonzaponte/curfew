@@ -61,5 +61,5 @@ Session files are versioned local JSON snapshots, validated before UI mutation.
 Saved results carry Python/NumPy/SciPy/CURFEW versions and build provenance.
 Imported results are historical and may be recomputed; no saved executable code
 is evaluated beyond the normal restricted custom expression interpreter.
-Build provenance comes from Git HEAD and pinned runtime/library versions.
+Build provenance comes from Git HEAD, a dirty-worktree flag and pinned runtime/library versions.
 Browser CI uses the Nix-pinned Chromium package and the real CDN runtime.

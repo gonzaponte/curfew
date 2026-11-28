@@ -32,3 +32,20 @@ test("uncertainty exports preserve sigmas and adjusted coordinates", () => {
     "x,y,fitted,residual,sigma_y\n1,3,2.9,0.1,0.2\n",
   );
 });
+
+test("obsolete parameter settings are removed when a model changes", async () => {
+  const { pruneOptions } = await import("../web/js/configuration.mjs");
+  const original = {
+    initial: { c0: 1, c2: 3 },
+    fixed: { c2: 3 },
+    bounds: { c2: [0, 4] },
+    starts: 2,
+  };
+  assert.deepEqual(pruneOptions(original, ["c0", "c1"]), {
+    initial: { c0: 1 },
+    fixed: {},
+    bounds: {},
+    starts: 2,
+  });
+  assert.equal(original.fixed.c2, 3);
+});
