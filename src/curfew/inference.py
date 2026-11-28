@@ -103,6 +103,11 @@ def parameter_inference(data, result, grid=None):
         "warnings": [],
         "bands": None,
     }
+    if getattr(result, "loss", "linear") != "linear":
+        empty["warnings"] = [
+            "Covariance intervals are withheld for robust loss. Consider bootstrap under an explicit noise model."
+        ]
+        return empty
     try:
         x = result.adjusted_x
         jacobian, slope = model_derivatives(result.model, x, result.parameters)

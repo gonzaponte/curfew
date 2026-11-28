@@ -143,6 +143,13 @@ export function validateSession(value) {
         options.starts <= 8,
       "starting points",
     );
+    if (options.loss !== undefined)
+      check(
+        ["linear", "huber", "soft_l1"].includes(options.loss) &&
+          typeof options.f_scale === "number" &&
+          options.f_scale > 0,
+        "robust loss",
+      );
     for (const key of ["initial", "fixed", "bounds"]) {
       if (options[key] === undefined) continue;
       check(

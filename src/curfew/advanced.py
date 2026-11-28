@@ -30,6 +30,10 @@ def _options(result, options):
 def profile_parameter(
     data, result, parameter, *, options=None, points=21, lower=None, upper=None, progress=None
 ):
+    if getattr(result, "loss", "linear") != "linear":
+        raise ValueError(
+            "χ²/F profile intervals require ordinary least squares; use bootstrap for robust estimators."
+        )
     names = result.model.parameters
     if parameter not in names or parameter in result.fixed:
         raise ValueError("Choose a free fitted parameter for profiling.")
@@ -149,6 +153,11 @@ def simulated_dataset(data, result, rng):
     if data.sigma_x is not None:
         x = x + rng.normal(size=len(x)) * data.sigma_x
     noise = data.sigma_y if data.sigma_y is not None else np.sqrt(result.chi2 / result.dof)
+    if data.sigma_y is None and getattr(result, "loss", "linear") != "linear":
+        residual = data.y - result.fitted
+        noise = 1.482602218505602 * np.median(np.abs(residual - np.median(residual)))
+        if noise <= 0:
+            raise ValueError("Robust residual scale is zero; supply measurement uncertainties.")
     y = y + rng.normal(size=len(y)) * noise
     return Dataset(x, y, sigma_x=data.sigma_x, sigma_y=data.sigma_y)
 

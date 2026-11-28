@@ -103,6 +103,8 @@ def fit_candidate(data, specification, request):
         bounds=settings.get("bounds"),
         fixed=settings.get("fixed"),
         starts=settings.get("starts", 1),
+        loss=settings.get("loss", "linear"),
+        f_scale=settings.get("f_scale", 1.0),
     )
 
 
@@ -190,6 +192,9 @@ def run(payload, progress=None):
                 diagnostics=residual_diagnostics(data, result),
                 inference=parameter_inference(data, result, grid),
                 chi2=result.chi2,
+                objective=result.objective,
+                loss=result.loss,
+                f_scale=result.f_scale,
                 reduced_chi2=result.reduced_chi2,
                 dof=result.dof,
                 method=result.method,

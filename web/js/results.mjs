@@ -57,7 +57,19 @@ export function render(data) {
   const summary = element("table");
   summary.setAttribute("aria-label", "Candidate model comparison");
   const head = element("tr");
-  ["Model", "χ²", "χ²/ν", "SSR", "RMSE", "MAE", "R²"].forEach((label) => {
+  const robust = data.results.some(
+    (item) => item.loss && item.loss !== "linear",
+  );
+  [
+    "Model",
+    ...(robust ? ["Loss minimum"] : []),
+    "χ²",
+    "χ²/ν",
+    "SSR",
+    "RMSE",
+    "MAE",
+    "R²",
+  ].forEach((label) => {
     const th = element("th", label);
     th.scope = "col";
     head.append(th);
@@ -71,6 +83,13 @@ export function render(data) {
     row.dataset.model = result.name;
     row.dataset.instance = result.id || result.name;
     row.append(element("td", result.label || result.name));
+    if (robust)
+      row.append(
+        element(
+          "td",
+          result.error ? "Failed" : number(result.objective ?? result.chi2),
+        ),
+      );
     for (const value of [result.chi2, result.reduced_chi2])
       row.append(element("td", result.error ? "Failed" : number(value)));
     for (const metric of ["SSR", "RMSE", "MAE", "R²"])
@@ -95,6 +114,14 @@ export function render(data) {
         "hint",
       ),
     );
+    if (result.loss && result.loss !== "linear")
+      card.append(
+        element(
+          "p",
+          `Minimized ${result.loss} loss = ${number(result.objective)}. χ² is not the minimized objective.`,
+          "hint",
+        ),
+      );
     const list = element("dl", undefined, "parameters");
     for (const [name, value] of Object.entries(result.parameters))
       list.append(element("dt", name), element("dd", number(value)));
@@ -131,6 +158,9 @@ export function render(data) {
                 inference: result.inference,
                 metrics: result.metrics,
                 chi2: result.chi2,
+                objective: result.objective,
+                loss: result.loss,
+                f_scale: result.f_scale,
                 reduced_chi2: result.reduced_chi2,
                 dof: result.dof,
                 method: result.method,

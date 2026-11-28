@@ -31,6 +31,9 @@ class FitResult:
     active_bounds: list = field(default_factory=list)
     start_diagnostics: list = field(default_factory=list)
     fit_options: dict = field(default_factory=dict)
+    objective: float | None = None
+    loss: str = "linear"
+    f_scale: float = 1.0
 
 
 def _initial(model, x, y):
@@ -57,6 +60,8 @@ def _fit_once(
     initial=None,
     max_evaluations=10000,
     parameter_bounds=None,
+    loss="linear",
+    f_scale=1.0,
 ):
     model = get_model(name, degree) if isinstance(name, str) else name
     name = model.name
@@ -80,6 +85,8 @@ def _fit_once(
                 initial=initial,
                 max_evaluations=max_evaluations,
                 parameter_bounds=parameter_bounds,
+                loss=loss,
+                f_scale=f_scale,
             )
             notes.extend(seed.warnings)
             n = len(x)
@@ -105,6 +112,8 @@ def _fit_once(
             optimum = least_squares(
                 residuals,
                 np.r_[seed.parameters, np.zeros(n)],
+                loss=loss,
+                f_scale=f_scale,
                 bounds=(lower, upper),
                 jac_sparsity=sparsity.tocsr(),
                 x_scale="jac",
@@ -158,21 +167,38 @@ def _fit_once(
                 lower[2] = np.finfo(float).eps
             if parameter_bounds is not None:
                 lower, upper = parameter_bounds
-            with warnings.catch_warnings(record=True) as captured:
-                warnings.simplefilter("always", OptimizeWarning)
-                parameters, _ = curve_fit(
-                    lambda values, *p: model.evaluate(values, p),
-                    x,
-                    y,
-                    p0=guess,
-                    method="trf",
-                    x_scale="jac",
-                    sigma=data.sigma_y,
-                    absolute_sigma=data.sigma_y is not None,
+            if loss != "linear":
+                optimum = least_squares(
+                    lambda p: (
+                        (model.evaluate(x, p) - y)
+                        / (data.sigma_y if data.sigma_y is not None else 1)
+                    ),
+                    guess,
                     bounds=(lower, upper),
-                    maxfev=max_evaluations,
+                    loss=loss,
+                    f_scale=f_scale,
+                    x_scale="jac",
+                    max_nfev=max_evaluations,
                 )
-            notes.extend(str(item.message) for item in captured)
+                if not optimum.success:
+                    raise FitError("Robust fit did not converge: " + optimum.message)
+                parameters = optimum.x
+            else:
+                with warnings.catch_warnings(record=True) as captured:
+                    warnings.simplefilter("always", OptimizeWarning)
+                    parameters, _ = curve_fit(
+                        lambda values, *p: model.evaluate(values, p),
+                        x,
+                        y,
+                        p0=guess,
+                        method="trf",
+                        x_scale="jac",
+                        sigma=data.sigma_y,
+                        absolute_sigma=data.sigma_y is not None,
+                        bounds=(lower, upper),
+                        maxfev=max_evaluations,
+                    )
+                notes.extend(str(item.message) for item in captured)
         fitted = model.evaluate(x, parameters)
         adjusted_fitted = model.evaluate(adjusted_x, parameters)
         with np.errstate(over="raise", invalid="raise", divide="raise"):
@@ -184,7 +210,7 @@ def _fit_once(
             raise FitError("Chi-square is non-finite; rescale the data.")
     except (ValueError, RuntimeError, FloatingPointError, np.linalg.LinAlgError) as error:
         raise FitError(f"{name} fit failed: {error}") from error
-    return FitResult(
+    result = FitResult(
         model,
         parameters,
         fitted,
@@ -196,6 +222,34 @@ def _fit_once(
         adjusted_x,
         adjusted_fitted,
     )
+
+    components = weighted_y
+    if data.sigma_x is not None:
+        components = np.r_[components, (adjusted_x - x) / data.sigma_x]
+    result.objective = loss_objective(components, loss, f_scale)
+    result.loss = loss
+    result.f_scale = f_scale
+    if loss != "linear":
+        result.method += f" · {loss} (χ² diagnostic only)"
+    return result
+
+
+def loss_objective(residuals, loss="linear", f_scale=1.0):
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        if loss == "linear":
+            return float(np.sum(np.asarray(residuals) ** 2))
+        z = (np.asarray(residuals) / f_scale) ** 2
+        rho = (
+            z
+            if loss == "linear"
+            else np.where(z <= 1, z, 2 * np.sqrt(z) - 1)
+            if loss == "huber"
+            else 2 * z / (np.sqrt(1 + z) + 1)
+        )
+        value = float(f_scale**2 * np.sum(rho))
+    if not np.isfinite(value):
+        raise FitError("Loss objective is non-finite.")
+    return value
 
 
 @dataclass(frozen=True)
@@ -223,16 +277,33 @@ def fit(
     bounds=None,
     fixed=None,
     starts=1,
+    loss="linear",
+    f_scale=1.0,
 ):
     """Fit with optional named bounds, fixed values and deterministic multistart."""
     if isinstance(starts, bool) or not isinstance(starts, int) or not 1 <= starts <= 8:
         raise FitError("Starting points must be an integer from 1 to 8.")
+    if (
+        loss not in ("linear", "huber", "soft_l1")
+        or not np.isfinite(float(f_scale))
+        or float(f_scale) <= 0
+    ):
+        raise FitError("Choose linear, huber or soft_l1 loss and a positive finite loss scale.")
+    f_scale = float(f_scale)
     model = get_model(name, degree) if isinstance(name, str) else name
-    if not bounds and not fixed and starts == 1 and not isinstance(initial, dict):
+    if (
+        loss == "linear"
+        and not bounds
+        and not fixed
+        and starts == 1
+        and not isinstance(initial, dict)
+    ):
         result = _fit_once(
             data, model, degree=degree, initial=initial, max_evaluations=max_evaluations
         )
         result.fit_options = {
+            "loss": loss,
+            "f_scale": f_scale,
             "degree": degree,
             "bounds": bounds,
             "fixed": fixed or {},
@@ -330,6 +401,8 @@ def fit(
                     initial=seed,
                     max_evaluations=max_evaluations,
                     parameter_bounds=(lo, hi),
+                    loss=loss,
+                    f_scale=f_scale,
                 )
                 candidate.parameters = configured.expand(candidate.parameters)
                 candidate.model = model
@@ -356,6 +429,7 @@ def fit(
                     {
                         "start": attempt + 1,
                         "chi2": candidate.chi2,
+                        "objective": candidate.objective,
                         "error": None,
                         "parameters": dict(zip(names, candidate.parameters.tolist())),
                     }
@@ -364,22 +438,32 @@ def fit(
                 attempts.append({"start": attempt + 1, "chi2": None, "error": str(error)})
         if not results:
             raise FitError("All starting points failed: " + attempts[0]["error"])
-        result = min(results, key=lambda item: item.chi2)
+        result = min(results, key=lambda item: item.objective)
         result.start_diagnostics = attempts
-        result.fit_options = {"degree": degree, "bounds": bounds, "fixed": fixed, "starts": starts}
+        result.fit_options = {
+            "loss": loss,
+            "f_scale": f_scale,
+            "degree": degree,
+            "bounds": bounds,
+            "fixed": fixed,
+            "starts": starts,
+        }
         response_scale = float(
             np.max(np.abs(data.y if data.sigma_y is None else data.y / data.sigma_y))
         )
         tolerance = max(
-            0.01 * result.chi2,
+            0.01 * result.objective,
             float((100 * np.finfo(float).eps * response_scale) ** 2 * len(data.x)),
         )
-        if len(results) > 1 and max(item.chi2 for item in results) > result.chi2 + tolerance:
+        if (
+            len(results) > 1
+            and max(item.objective for item in results) > result.objective + tolerance
+        ):
             result.warnings.append(
                 "Different starting points reached different objective values; inspect the start diagnostics."
             )
         if any(
-            other.chi2 <= result.chi2 + tolerance
+            other.objective <= result.objective + tolerance
             and np.linalg.norm(
                 (other.parameters - result.parameters) / np.maximum(np.abs(result.parameters), 1)
             )

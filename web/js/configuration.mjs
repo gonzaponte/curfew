@@ -112,6 +112,8 @@ export function renderConfiguration() {
   }
   root.append(table);
   document.getElementById("config-starts").value = option.starts || 1;
+  document.getElementById("config-loss").value = option.loss || "linear";
+  document.getElementById("config-f-scale").value = option.f_scale ?? 1;
 }
 export function setupConfiguration(provider = () => []) {
   instanceProvider = provider;
@@ -137,6 +139,8 @@ export function setupConfiguration(provider = () => []) {
   const update = () => {
     const model = document.getElementById("config-model").value;
     const option = {
+      loss: document.getElementById("config-loss").value,
+      f_scale: Number(document.getElementById("config-f-scale").value),
       initial: {},
       bounds: {},
       fixed: {},

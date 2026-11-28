@@ -124,6 +124,26 @@ a * exp(b*x) + c</textarea>
                 max="8"
                 value="1"
             /></label>
+            <label
+              >Loss function<select id="config-loss">
+                <option value="linear">Ordinary least squares</option>
+                <option value="huber">Huber</option>
+                <option value="soft_l1">Soft L1</option>
+              </select></label
+            >
+            <label
+              >Robust loss scale<input
+                id="config-f-scale"
+                type="number"
+                value="1"
+                min="0.0000000001"
+                step="any"
+            /></label>
+            <p class="hint">
+              Scale is in residual units, or σ units when uncertainties are
+              supplied. Robust fits minimize a different objective; χ² remains
+              diagnostic.
+            </p>
             <p class="hint">
               Blank values use automatic estimates and unbounded parameters.
               Fixed values reduce the number of fitted parameters.
