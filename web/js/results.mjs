@@ -54,6 +54,7 @@ export function render(data) {
   const body = element("tbody");
   for (const result of data.results) {
     const row = element("tr");
+    row.dataset.model = result.name;
     row.append(element("td", result.name));
     for (const metric of ["SSR", "RMSE", "MAE", "R²"])
       row.append(
@@ -61,6 +62,7 @@ export function render(data) {
       );
     body.append(row);
     const card = element("article", undefined, "result");
+    card.dataset.model = result.name;
     card.append(element("h3", result.name));
     if (result.error) {
       card.append(element("p", result.error, "warning"));

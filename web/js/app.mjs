@@ -91,7 +91,7 @@ function start(auto = false) {
         );
         $("count").textContent = `${data.result.x.length} observations`;
         render(data.result);
-        status("Fit complete. Review model assumptions and diagnostics.");
+        status("Fit complete.");
       } catch (error) {
         status(error.message, true);
       }

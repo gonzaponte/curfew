@@ -16,19 +16,12 @@
     <header>
       <a class="brand" href="./"
         >CURFEW<span>CURve Fitting Engine for the Web</span></a
-      ><span class="privacy">Your data stays in this browser</span>
+      ><span class="privacy">Local computation · data is not uploaded</span>
     </header>
     <main>
       <div class="intro">
-        <p class="eyebrow">EXPERIMENTAL DATA WORKSPACE</p>
-        <h1>
-          Find the curve.<br />
-          Understand the fit.
-        </h1>
-        <p>
-          Explore your observations with transparent models and scientific
-          diagnostics.
-        </p>
+        <h1>Curve fitting</h1>
+        <p>Unweighted least squares</p>
       </div>
       <div class="workspace">
         <section class="panel inputs" aria-labelledby="data-title">
@@ -47,14 +40,14 @@
             aria-describedby="data-help"
           ></textarea>
           <p id="data-help" class="hint">
-            Decimal points and scientific notation. Invalid observations are
-            reported, never discarded.
+            Paste X/Y observations. Decimal points and scientific notation
+            supported.
           </p>
           <div class="pair">
             <label
               >Format<select id="format">
-                <option value="table">Tab / whitespace</option>
-                <option value="csv">Comma-separated CSV</option>
+                <option value="table">Tabs / spaces</option>
+                <option value="csv">CSV</option>
               </select></label
             ><label class="checkbox"
               ><input id="header" type="checkbox" checked />First row is a
@@ -111,7 +104,7 @@
         <div class="analysis">
           <section class="panel">
             <div class="section-heading">
-              <h2>Curve explorer</h2>
+              <h2>Observations &amp; fitted curves</h2>
               <span id="count" class="hint">Example observations</span>
             </div>
             <div
@@ -123,8 +116,8 @@
           <section class="panel" aria-labelledby="results-title">
             <h2 id="results-title">Fit comparison</h2>
             <p class="hint">
-              Metrics describe the observed data. A closer fit is not
-              necessarily a better scientific model.
+              In-sample metrics. Compare model assumptions as well as fit
+              quality.
             </p>
             <div id="results">
               <p>
@@ -136,9 +129,8 @@
         </div>
       </div>
       <footer>
-        Unweighted least squares · NumPy + SciPy · Local computation<br />R² can
-        be negative and is undefined for constant Y. Compare scientific
-        assumptions alongside numerical fit.
+        R² can be negative and is undefined for constant Y. More parameters can
+        improve in-sample fit without improving predictions.
       </footer>
     </main>
   </body>
