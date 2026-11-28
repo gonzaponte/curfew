@@ -218,6 +218,54 @@ export function validateSession(value) {
           Array.isArray(fit.inference.warnings),
         "inference",
       );
+      const names = Object.keys(fit.parameters);
+      check(
+        names.length <= 12 &&
+          names.every((name) => /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(name)),
+        "parameter names",
+      );
+      check(
+        names.every(
+          (name) =>
+            fit.inference.standard_errors[name] === null ||
+            (typeof fit.inference.standard_errors[name] === "number" &&
+              fit.inference.standard_errors[name] >= 0),
+        ),
+        "parameter errors",
+      );
+      check(
+        fit.inference.warnings.every((v) => typeof v === "string"),
+        "inference warnings",
+      );
+      for (const key of ["covariance", "correlation"])
+        if (fit.inference[key] !== null) {
+          check(
+            Array.isArray(fit.inference[key]) &&
+              fit.inference[key].length === names.length,
+            "inference matrix",
+          );
+          for (const row of fit.inference[key])
+            check(
+              Array.isArray(row) &&
+                row.length === names.length &&
+                row.every(
+                  (v) =>
+                    typeof v === "number" ||
+                    (key === "correlation" && v === null),
+                ),
+              "inference matrix row",
+            );
+        }
+      check(
+        Array.isArray(fit.start_diagnostics) &&
+          fit.start_diagnostics.every(
+            (item) =>
+              Number.isInteger(item.start) &&
+              (typeof item.error === "string" ||
+                (typeof item.chi2 === "number" && item.chi2 >= 0)),
+          ),
+        "start diagnostics",
+      );
       if (fit.inference.bands)
         for (const values of Object.values(fit.inference.bands))
           if (values !== null) array(values, fit.curve_x.length);

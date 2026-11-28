@@ -121,6 +121,7 @@ function run(action = "fit") {
     $("degree").reportValidity();
     return;
   }
+  if (action !== "preview") activateTab("fit");
   latestResult = null;
   setDiagnostics(null);
   $("results").replaceChildren();
@@ -265,7 +266,11 @@ $("upload").onchange = async (event) => {
 };
 document.querySelectorAll(".inputs").forEach((container) =>
   container.addEventListener("input", (event) => {
-    if (event.target.id === "upload") return;
+    if (
+      event.target.id === "upload" ||
+      event.target.closest(".session-controls")
+    )
+      return;
     if (event.target.id === "config-model") return;
     if (
       [
