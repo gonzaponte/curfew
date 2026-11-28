@@ -6,6 +6,7 @@ default:
 lint:
     ruff check .
     ruff format --check .
+    prettier --check web scripts/*.mjs tests/*.mjs .github/workflows/*.yml
     node --check web/js/app.mjs
     node --check web/js/worker.mjs
     node --check web/js/plot.mjs
@@ -14,6 +15,7 @@ lint:
 # Format Python sources.
 format:
     ruff format .
+    prettier --write web scripts/*.mjs tests/*.mjs .github/workflows/*.yml
 
 # Run the CPython test suite.
 test:

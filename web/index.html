@@ -1,31 +1,145 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Private, browser-based scientific curve fitting with Python and SciPy.">
-<title>CURFEW · Curve fitting workspace</title>
-<link rel="stylesheet" href="./css/app.css">
-<script defer src="https://cdn.plot.ly/plotly-4.1.1.min.js"></script>
-<script type="module" src="./js/app.mjs"></script>
-</head>
-<body>
-<header><a class="brand" href="./">CURFEW<span>CURve Fitting Engine for the Web</span></a><span class="privacy">Your data stays in this browser</span></header>
-<main>
-<div class="intro"><p class="eyebrow">EXPERIMENTAL DATA WORKSPACE</p><h1>Find the curve.<br>Understand the fit.</h1><p>Explore your observations with transparent models and scientific diagnostics.</p></div>
-<div class="workspace">
-<section class="panel inputs" aria-labelledby="data-title"><h2 id="data-title">Observations</h2>
-<div class="toolbar"><button id="sample" type="button">Load example</button><label class="upload">Upload CSV<input id="upload" type="file" accept=".csv,text/csv"></label></div>
-<label for="data">Experimental data</label><textarea id="data" spellcheck="false" rows="12" aria-describedby="data-help"></textarea><p id="data-help" class="hint">Decimal points and scientific notation. Invalid observations are reported, never discarded.</p>
-<div class="pair"><label>Format<select id="format"><option value="table">Tab / whitespace</option><option value="csv">Comma-separated CSV</option></select></label><label class="checkbox"><input id="header" type="checkbox" checked>First row is a header</label></div>
-<div class="pair"><label>X column<input id="x-column" value="0" placeholder="Index or header name"></label><label>Y column<input id="y-column" value="1" placeholder="Index or header name"></label></div><p class="hint">CSV columns: zero-based index or exact header name.</p>
-<h2>Candidate models</h2><fieldset id="models"><legend class="hint">Select one or more models</legend>
-<label><input type="checkbox" value="linear" checked>Linear</label><label><input type="checkbox" value="polynomial">Polynomial</label><label><input type="checkbox" value="exponential" checked>Exponential</label><label><input type="checkbox" value="logarithmic">Logarithmic</label><label><input type="checkbox" value="power">Power law</label><label><input type="checkbox" value="gaussian">Gaussian</label></fieldset>
-<label>Polynomial degree<input id="degree" type="number" min="1" max="6" value="2"></label>
-<button class="primary" id="fit" disabled>Preparing Python…</button><button id="cancel" hidden>Cancel fit</button>
-<p id="status" role="status" aria-live="polite">Loading the scientific runtime. First load may take a minute.</p>
-</section>
-<div class="analysis"><section class="panel"><div class="section-heading"><h2>Curve explorer</h2><span id="count" class="hint">Example observations</span></div><div id="plot" role="img" aria-label="Experimental observations and fitted curves"></div></section>
-<section class="panel" aria-labelledby="results-title"><h2 id="results-title">Fit comparison</h2><p class="hint">Metrics describe the observed data. A closer fit is not necessarily a better scientific model.</p><div id="results"><p>Select models and run a fit to inspect parameters and diagnostics.</p></div></section></div>
-</div>
-<footer>Unweighted least squares · NumPy + SciPy · Local computation<br>R² can be negative and is undefined for constant Y. Compare scientific assumptions alongside numerical fit.</footer>
-</main></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Private, browser-based scientific curve fitting with Python and SciPy."
+    />
+    <title>CURFEW · Curve fitting workspace</title>
+    <link rel="stylesheet" href="./css/app.css" />
+    <script defer src="https://cdn.plot.ly/plotly-4.1.1.min.js"></script>
+    <script type="module" src="./js/app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        >CURFEW<span>CURve Fitting Engine for the Web</span></a
+      ><span class="privacy">Your data stays in this browser</span>
+    </header>
+    <main>
+      <div class="intro">
+        <p class="eyebrow">EXPERIMENTAL DATA WORKSPACE</p>
+        <h1>
+          Find the curve.<br />
+          Understand the fit.
+        </h1>
+        <p>
+          Explore your observations with transparent models and scientific
+          diagnostics.
+        </p>
+      </div>
+      <div class="workspace">
+        <section class="panel inputs" aria-labelledby="data-title">
+          <h2 id="data-title">Observations</h2>
+          <div class="toolbar">
+            <button id="sample" type="button">Load example</button
+            ><label class="upload"
+              >Upload CSV<input id="upload" type="file" accept=".csv,text/csv"
+            /></label>
+          </div>
+          <label for="data">Experimental data</label
+          ><textarea
+            id="data"
+            spellcheck="false"
+            rows="12"
+            aria-describedby="data-help"
+          ></textarea>
+          <p id="data-help" class="hint">
+            Decimal points and scientific notation. Invalid observations are
+            reported, never discarded.
+          </p>
+          <div class="pair">
+            <label
+              >Format<select id="format">
+                <option value="table">Tab / whitespace</option>
+                <option value="csv">Comma-separated CSV</option>
+              </select></label
+            ><label class="checkbox"
+              ><input id="header" type="checkbox" checked />First row is a
+              header</label
+            >
+          </div>
+          <div class="pair">
+            <label
+              >X column<input
+                id="x-column"
+                value="0"
+                placeholder="Index or header name" /></label
+            ><label
+              >Y column<input
+                id="y-column"
+                value="1"
+                placeholder="Index or header name"
+            /></label>
+          </div>
+          <p class="hint">
+            CSV columns: zero-based index or exact header name.
+          </p>
+          <h2>Candidate models</h2>
+          <fieldset id="models">
+            <legend class="hint">Select one or more models</legend>
+            <label><input type="checkbox" value="linear" checked />Linear</label
+            ><label
+              ><input type="checkbox" value="polynomial" />Polynomial</label
+            ><label
+              ><input
+                type="checkbox"
+                value="exponential"
+                checked
+              />Exponential</label
+            ><label
+              ><input type="checkbox" value="logarithmic" />Logarithmic</label
+            ><label><input type="checkbox" value="power" />Power law</label
+            ><label><input type="checkbox" value="gaussian" />Gaussian</label>
+          </fieldset>
+          <label
+            >Polynomial degree<input
+              id="degree"
+              type="number"
+              min="1"
+              max="6"
+              value="2"
+          /></label>
+          <button class="primary" id="fit" disabled>Preparing Python…</button
+          ><button id="cancel" hidden>Cancel fit</button>
+          <p id="status" role="status" aria-live="polite">
+            Loading the scientific runtime. First load may take a minute.
+          </p>
+        </section>
+        <div class="analysis">
+          <section class="panel">
+            <div class="section-heading">
+              <h2>Curve explorer</h2>
+              <span id="count" class="hint">Example observations</span>
+            </div>
+            <div
+              id="plot"
+              role="img"
+              aria-label="Experimental observations and fitted curves"
+            ></div>
+          </section>
+          <section class="panel" aria-labelledby="results-title">
+            <h2 id="results-title">Fit comparison</h2>
+            <p class="hint">
+              Metrics describe the observed data. A closer fit is not
+              necessarily a better scientific model.
+            </p>
+            <div id="results">
+              <p>
+                Select models and run a fit to inspect parameters and
+                diagnostics.
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer>
+        Unweighted least squares · NumPy + SciPy · Local computation<br />R² can
+        be negative and is undefined for constant Y. Compare scientific
+        assumptions alongside numerical fit.
+      </footer>
+    </main>
+  </body>
+</html>

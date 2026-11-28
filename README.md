@@ -21,12 +21,13 @@ CSV; use the plot toolbar's camera button for a PNG.
 No application URL is available yet: this checkout has no Git remote configured.
 See [deployment instructions](docs/development.md#github-pages).
 
-Screenshot: to be added when the web interface is implemented.
+Screenshot placeholder: workspace preview will be added here.
 
 ## Architecture and technology
 
 The numerical engine is an independently testable Python package
-using NumPy, SciPy, and Pandas. A lightweight HTML/CSS/JavaScript frontend runs it locally through Pyodide and display interactive plots using Plotly.js.
+using NumPy, SciPy, and Pandas. A lightweight HTML/CSS/JavaScript frontend
+runs it locally through Pyodide and displays interactive plots using Plotly.js.
 The application supports static hosting on GitHub Pages; experimental
 data will be processed in the browser without a backend server.
 
@@ -82,8 +83,8 @@ but are not cross-platform test guarantees.
 | --- | --- |
 | `just` | List available commands |
 | `just test` | Run the CPython test suite with Pytest |
-| `just lint` | Run Ruff lint and formatting checks |
-| `just format` | Format Python code |
+| `just lint` | Run Python/frontend lint and formatting checks |
+| `just format` | Format Python and frontend code |
 | `just check` | Run lint/tests, parse metadata, and verify scientific imports |
 | `nix flake check` | Validate the flake |
 | `just build` | Assemble the static application in dist/ |
@@ -93,8 +94,8 @@ Run `just test` or `python -m pytest` from the repository root inside the Nix
 shell. Pytest discovers tests under `tests/` and adds `src/` to its import path,
 so source-tree tests require no package installation. Test failures, invocation
 errors, and an empty test suite all produce a failing command. Current tests
-verify package importability and data validation; fitting tests arrive with the
-fitting engine.
+verify data validation, model definitions, fitting recovery, diagnostics, the
+JSON bridge, static assembly, and export formatting.
 
 Pytest's path configuration applies only to tests. To use CURFEW from other
 Python programs, build and install the package in your chosen Python environment.
@@ -133,8 +134,8 @@ justfile           Development commands
 
 ## Data parsing and validation
 
-The `curfew.data` module runs in ordinary Python and is intended for later use
-in Pyodide. It uses Python's standard `csv` library and NumPy; no browser or
+The `curfew.data` module runs in ordinary Python and runs in the browser through
+Pyodide. It uses Python's standard `csv` library and NumPy; no browser or
 file-system APIs are required. Both parsers accept decoded text, not file paths.
 
 ```python
@@ -153,7 +154,7 @@ observations = Dataset([1, 2], [2.5, 4.1])
 `Dataset` makes independent, read-only one-dimensional float64 arrays, `x` and
 `y`, with equal lengths and at least one observation. Order and duplicate X
 values are preserved. Negative values are allowed. Model-specific domain and
-sample-size requirements will be checked by the fitting engine.
+sample-size requirements are checked by the fitting engine.
 
 `parse_table` accepts exactly two tab- or whitespace-separated columns. Tab
 separators preserve empty cells. `parse_csv` accepts comma-separated records

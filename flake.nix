@@ -32,6 +32,7 @@
           default = pkgs.mkShell {
             packages = [
               python
+              pkgs.prettier
               pkgs.ruff
               pkgs.just
               pkgs.git
