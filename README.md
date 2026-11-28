@@ -6,7 +6,7 @@ being developed for researchers, engineers, scientists, and students.
 ## Current status
 
 The first usable version is implemented: paste X/Y data or upload CSV, fit six
-model families, explore curves, compare diagnostics, and export parameters and
+model families or a custom expression, explore curves, compare diagnostics, and export parameters and
 fitted values. All computation runs locally in the browser through Pyodide.
 
 Run `just serve` inside the Nix development shell, then open
@@ -17,6 +17,11 @@ to select columns. Correct invalid rows before fitting. Review equations,
 parameters and diagnostics; no model is automatically declared the winner.
 Export each successful model as parameter CSV, result JSON or observation/fitted
 CSV; use the plot toolbar's camera button for a PNG.
+
+For a custom function, select **Custom**, enter an expression such as
+`a * exp(-k*x) + c`, list the parameters (`a, k, c`) and initial values
+(`2, 0.5, 1`). Use `**` for powers, `log` for natural logarithms, and `x` as
+the independent variable. See [custom function syntax](docs/fitting-methods.md#custom-functions).
 
 No application URL is available yet: this checkout has no Git remote configured.
 See [deployment instructions](docs/development.md#github-pages).

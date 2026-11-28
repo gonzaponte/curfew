@@ -62,6 +62,15 @@ function run() {
     y_column: column("y-column"),
     degree: Number($("degree").value),
     models,
+    custom: {
+      expression: $("custom-expression").value,
+      parameters: $("custom-parameters")
+        .value.split(",")
+        .map((value) => value.trim()),
+      initial: $("custom-initial")
+        .value.split(",")
+        .map((value) => value.trim()),
+    },
   });
 }
 function start(auto = false) {
@@ -134,6 +143,9 @@ $("upload").onchange = async (event) => {
 };
 document.querySelector(".inputs").addEventListener("input", (event) => {
   if (event.target.id !== "upload") invalidate();
+});
+$("custom-enabled").addEventListener("change", () => {
+  $("custom-fields").hidden = !$("custom-enabled").checked;
 });
 loadSample();
 start(true);

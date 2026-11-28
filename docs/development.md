@@ -25,7 +25,8 @@ CHROME_BIN=/path/to/chromium node scripts/browser-check.mjs
 
 The browser check starts and stops its own local server and Chromium profile,
 loads the real CDN runtime, tests the project URL subpath, successful/failed fits,
-input recovery, CSV file uploads, downloaded CSV/JSON/PNG files and mobile overflow. It needs internet access
+input recovery, custom formulas and formula errors, CSV file uploads, downloaded
+CSV/JSON/PNG files and mobile overflow. It needs internet access
 and free ports 18883 and 19229. It is separate from offline-friendly unit checks.
 
 ## GitHub Pages

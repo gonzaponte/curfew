@@ -158,6 +158,66 @@ try {
     'document.getElementById("status").textContent.includes("Fit complete")',
     20,
   );
+  await evaluate(
+    'document.getElementById("custom-enabled").click();document.getElementById("data").value="X Y\\n0 3\\n1 5\\n2 7\\n3 9\\n4 11";document.getElementById("custom-expression").value="a*x+b";document.getElementById("custom-parameters").value="a, b";document.getElementById("custom-initial").value="1, 0";document.getElementById("data").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    20,
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll(".result").length'),
+    3,
+  );
+  assert.equal(
+    await evaluate(
+      'document.querySelector(".result[data-model=custom] .equation").textContent',
+    ),
+    "y = a*x+b",
+  );
+  assert.equal(
+    await evaluate(
+      'document.querySelector(".result[data-model=custom] .parameters dd").textContent',
+    ),
+    "2.00000",
+  );
+  await evaluate(
+    'document.querySelectorAll(".result[data-model=custom] .exports button")[1].click()',
+  );
+  for (let i = 0; i < 50; i++) {
+    try {
+      await readFile(join(downloads, "custom-results.json"));
+      break;
+    } catch {
+      await sleep(100);
+    }
+  }
+  const customExport = JSON.parse(
+    await readFile(join(downloads, "custom-results.json"), "utf8"),
+  );
+  assert.equal(customExport.equation, "y = a*x+b");
+  assert(Math.abs(customExport.parameters.b - 3) < 1e-6);
+  await evaluate(
+    'document.getElementById("custom-expression").value="a*x + unknown";document.getElementById("custom-expression").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    20,
+  );
+  assert.match(
+    await evaluate(
+      'document.querySelector(".result[data-model=custom] .warning").textContent',
+    ),
+    /Unknown name/,
+  );
+  assert.equal(
+    await evaluate(
+      'document.querySelectorAll(".result[data-model=linear] .exports button").length',
+    ),
+    3,
+  );
+  await evaluate('document.getElementById("custom-enabled").click()');
+  assert(await evaluate('document.getElementById("custom-fields").hidden'));
   const csvFile = join(temporary, "observations.csv");
   await writeFile(csvFile, "label,X,Y\na,1,3\nb,2,5\nc,3,7\nd,4,9\ne,5,11");
   const dom = await call("DOM.getDocument");

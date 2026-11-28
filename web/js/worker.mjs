@@ -6,18 +6,24 @@ try {
   await runtime.loadPackage(["numpy", "scipy"]);
   runtime.FS.mkdirTree("/app/curfew");
   await Promise.all(
-    ["__init__", "data", "models", "fitting", "metrics", "bridge"].map(
-      async (name) => {
-        const response = await fetch(
-          new URL(`../python/curfew/${name}.py`, import.meta.url),
+    [
+      "__init__",
+      "data",
+      "models",
+      "custom",
+      "fitting",
+      "metrics",
+      "bridge",
+    ].map(async (name) => {
+      const response = await fetch(
+        new URL(`../python/curfew/${name}.py`, import.meta.url),
+      );
+      if (!response.ok)
+        throw new Error(
+          `Could not load Python module ${name}: ${response.status}`,
         );
-        if (!response.ok)
-          throw new Error(
-            `Could not load Python module ${name}: ${response.status}`,
-          );
-        runtime.FS.writeFile(`/app/curfew/${name}.py`, await response.text());
-      },
-    ),
+      runtime.FS.writeFile(`/app/curfew/${name}.py`, await response.text());
+    }),
   );
   runtime.runPython(
     "import sys; sys.path.insert(0, '/app'); from curfew.bridge import run",

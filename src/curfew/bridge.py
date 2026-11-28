@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 
+from .custom import create_custom_model
 from .data import parse_csv, parse_table
 from .fitting import fit
 from .metrics import metrics
@@ -25,7 +26,19 @@ def run(payload):
     for name in request.get("models", []):
         item = {"name": name}
         try:
-            result = fit(data, name, degree=request.get("degree", 2))
+            model = name
+            initial = None
+            if name == "custom":
+                specification = request.get("custom", {})
+                if not isinstance(specification, dict):
+                    raise ValueError(
+                        "Provide a custom expression, parameter names and initial values."
+                    )
+                model = create_custom_model(
+                    specification.get("expression"), specification.get("parameters")
+                )
+                initial = specification.get("initial")
+            result = fit(data, model, degree=request.get("degree", 2), initial=initial)
             grid = np.linspace(float(np.min(data.x)), float(np.max(data.x)), 300)
             item.update(
                 equation=result.model.equation,

@@ -15,6 +15,7 @@
   --model-logarithmic: #ef8db2;
   --model-power: #87d9ad;
   --model-gaussian: #80aaff;
+  --model-custom: #e2df8b;
 }
 * {
   box-sizing: border-box;
@@ -468,4 +469,13 @@ a:focus-visible {
   * {
     scroll-behavior: auto !important;
   }
+}
+
+[data-model="custom"] {
+  --curve: var(--model-custom);
+}
+#custom-fields {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  margin: 12px 0 20px;
 }

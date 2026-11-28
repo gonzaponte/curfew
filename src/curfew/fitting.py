@@ -38,8 +38,9 @@ def _initial(model, x, y):
     return np.ones(len(model.parameters))
 
 
-def fit(data: Dataset, name: str, *, degree=2, initial=None, max_evaluations=10000):
-    model = get_model(name, degree)
+def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluations=10000):
+    model = get_model(name, degree) if isinstance(name, str) else name
+    name = model.name
     x, y = data.x, data.y
     count = len(model.parameters)
     if len(x) <= count:
@@ -68,7 +69,10 @@ def fit(data: Dataset, name: str, *, degree=2, initial=None, max_evaluations=100
         else:
             if name == "power" and np.any(x <= 0):
                 raise FitError("Power law requires X > 0.")
+            if name == "custom" and initial is None:
+                raise FitError("Provide initial values for the custom parameters.")
             guess = _initial(model, x, y) if initial is None else initial
+            guess = np.asarray(guess, dtype=float)
             model.evaluate(x, guess)
             lower, upper = np.full(count, -np.inf), np.full(count, np.inf)
             if name == "gaussian":

@@ -86,7 +86,41 @@
               ><input type="checkbox" value="logarithmic" />Logarithmic</label
             ><label><input type="checkbox" value="power" />Power law</label
             ><label><input type="checkbox" value="gaussian" />Gaussian</label>
+            <label
+              ><input
+                id="custom-enabled"
+                type="checkbox"
+                value="custom"
+              />Custom</label
+            >
           </fieldset>
+          <div id="custom-fields" hidden>
+            <label for="custom-expression">Function y = f(x)</label>
+            <textarea
+              id="custom-expression"
+              rows="3"
+              spellcheck="false"
+              aria-describedby="custom-help"
+            >
+a * exp(b*x) + c</textarea>
+            <label for="custom-parameters">Parameters, in order</label>
+            <input
+              id="custom-parameters"
+              value="a, b, c"
+              spellcheck="false"
+              aria-describedby="custom-parameter-help"
+            />
+            <p id="custom-parameter-help" class="hint">
+              Comma-separated names; use x as the independent variable.
+            </p>
+            <label for="custom-initial">Initial values, same order</label>
+            <input id="custom-initial" value="2, 0.5, 0" spellcheck="false" />
+            <p id="custom-help" class="hint">
+              Use + − * / ** and parentheses. Functions: exp, log, log10, sqrt,
+              sin, cos, tan, abs, sinh, cosh, tanh. Constants: pi, e. Use ** for
+              powers and log for natural logarithms.
+            </p>
+          </div>
           <label
             >Polynomial degree<input
               id="degree"

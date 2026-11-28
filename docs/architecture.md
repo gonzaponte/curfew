@@ -9,11 +9,14 @@ The main thread owns inputs, plotting, results and downloads. A module worker
 loads pinned Pyodide 314.0.8 from jsDelivr and its NumPy/SciPy packages, fetches
 our Python files with relative URLs, and installs them into an in-memory
 filesystem. Requests are JSON containing decoded data, header/column settings,
-model names and polynomial degree. `bridge.run()` parses/validates the data,
+model names, polynomial degree and an optional custom expression specification.
+`bridge.run()` parses/validates the data,
 fits each requested model independently, computes diagnostics and generates
 300 curve samples. JSON responses contain observations, model equations,
 parameters, diagnostics, warnings, curve samples and per-model errors.
-Non-finite results cannot be serialized. No numerical fitting or metrics are
+Non-finite results cannot be serialized. Custom formulas use a restricted AST
+interpreter in `custom.py`; the worker loads this module with the rest of the
+engine. No numerical fitting or metrics are
 implemented in JavaScript; exported residuals are computed by the Python engine.
 
 Input is disabled during fitting. Cancel terminates the worker and starts a
