@@ -38,3 +38,15 @@ def test_bootstrap_reproducibility_and_fixed_values():
     assert first["intervals"]["slope"]["lower"] < 2 < first["intervals"]["slope"]["upper"]
     with pytest.raises(ValueError):
         profile_parameter(data, result, "intercept")
+
+
+def test_profiles_preserve_polynomial_degree_and_fixed_constraints():
+    x = np.linspace(-1, 1, 30)
+    y = 1 + 2 * x + 0.5 * x * x + 0.1 * x**3
+    data = Dataset(x, y, sigma_y=np.full(30, 0.1))
+    result = fit(data, "polynomial", degree=3, fixed={"c0": 1}, bounds={"c3": [0, 1]})
+    analysis = profile_parameter(data, result, "c1", points=7)
+    assert analysis["interval"]["lower"] < 2 < analysis["interval"]["upper"]
+    bootstrap = bootstrap_parameters(data, result, repetitions=20)
+    assert bootstrap["intervals"]["c0"]["lower"] == 1
+    assert len(bootstrap["parameter_names"]) == 4

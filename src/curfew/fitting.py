@@ -30,6 +30,7 @@ class FitResult:
     fixed: dict = field(default_factory=dict)
     active_bounds: list = field(default_factory=list)
     start_diagnostics: list = field(default_factory=list)
+    fit_options: dict = field(default_factory=dict)
 
 
 def _initial(model, x, y):
@@ -231,6 +232,12 @@ def fit(
         result = _fit_once(
             data, model, degree=degree, initial=initial, max_evaluations=max_evaluations
         )
+        result.fit_options = {
+            "degree": degree,
+            "bounds": bounds,
+            "fixed": fixed or {},
+            "starts": starts,
+        }
         result.start_diagnostics = [
             {
                 "start": 1,
@@ -359,6 +366,7 @@ def fit(
             raise FitError("All starting points failed: " + attempts[0]["error"])
         result = min(results, key=lambda item: item.chi2)
         result.start_diagnostics = attempts
+        result.fit_options = {"degree": degree, "bounds": bounds, "fixed": fixed, "starts": starts}
         response_scale = float(
             np.max(np.abs(data.y if data.sigma_y is None else data.y / data.sigma_y))
         )

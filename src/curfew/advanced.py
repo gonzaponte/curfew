@@ -16,9 +16,15 @@ def _known_noise(data):
 
 
 def _options(result, options):
-    return dict(options or {}) | {
-        "initial": dict(zip(result.model.parameters, result.parameters.tolist()))
-    }
+    return (
+        {
+            "degree": len(result.model.parameters) - 1 if result.model.name == "polynomial" else 2,
+            "fixed": dict(result.fixed),
+        }
+        | getattr(result, "fit_options", {})
+        | dict(options or {})
+        | {"initial": dict(zip(result.model.parameters, result.parameters.tolist()))}
+    )
 
 
 def profile_parameter(
@@ -34,13 +40,15 @@ def profile_parameter(
     index = names.index(parameter)
     center = float(result.parameters[index])
     known = _known_noise(data)
-    if not known and result.chi2 <= 0:
+    if not known and result.chi2 <= (
+        100 * np.finfo(float).eps * float(np.max(np.abs(data.y)))
+    ) ** 2 * len(data.y):
         raise ValueError("Estimated-noise profiling needs nonzero residual variance.")
     threshold = float(chi2.ppf(0.95, 1) if known else f.ppf(0.95, 1, result.dof))
     info = parameter_inference(data, result)
     error = info["standard_errors"][parameter]
     span = 4 * error if error is not None and error > 0 else max(abs(center) * 0.5, 1.0)
-    limits = settings.get("bounds", {}).get(parameter, [None, None])
+    limits = (settings.get("bounds") or {}).get(parameter, [None, None])
     lower = center - span if lower is None else float(lower)
     upper = center + span if upper is None else float(upper)
     if limits[0] is not None:
@@ -154,7 +162,9 @@ def bootstrap_parameters(data, result, *, options=None, repetitions=200, seed=0,
         raise ValueError("Bootstrap repetitions must be an integer from 20 to 2000.")
     if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 2**32:
         raise ValueError("Seed must be a 32-bit nonnegative integer.")
-    if not _known_noise(data) and result.chi2 <= 0:
+    if not _known_noise(data) and result.chi2 <= (
+        100 * np.finfo(float).eps * float(np.max(np.abs(data.y)))
+    ) ** 2 * len(data.y):
         raise ValueError("Bootstrap needs nonzero estimated noise or supplied uncertainties.")
     rng = np.random.default_rng(seed)
     samples = []
