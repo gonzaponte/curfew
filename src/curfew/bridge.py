@@ -191,11 +191,13 @@ def run(payload, progress=None):
                     data,
                     validation=request.get("validation", "interleaved"),
                     groups=request.get("validation_groups"),
+                    progress=progress,
                 ),
             },
         )
     outcomes = []
-    for specification in candidates(request):
+    specifications = candidates(request)
+    for index, specification in enumerate(specifications):
         name = specification["name"]
         item = {"name": name, "id": specification["id"], "label": specification.get("label", name)}
         try:
@@ -228,6 +230,8 @@ def run(payload, progress=None):
         except (ValueError, FloatingPointError) as error:
             item["error"] = str(error)
         outcomes.append(item)
+        if progress:
+            progress(index + 1, len(specifications), "Fitting models")
     return _serialize(
         {
             "x": data.x.tolist(),

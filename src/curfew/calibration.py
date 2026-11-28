@@ -11,7 +11,15 @@ from .suggestions import suggest_models
 
 
 def coverage_experiment(scenario="known_y", *, trials=200, seed=2026):
-    if scenario not in ("known_y", "estimated_noise", "xy", "bounded", "weak", "selected"):
+    if scenario not in (
+        "known_y",
+        "estimated_noise",
+        "xy",
+        "bounded",
+        "weak",
+        "selected",
+        "correlated",
+    ):
         raise ValueError("Unknown calibration scenario.")
     if not isinstance(trials, int) or not 5 <= trials <= 5000:
         raise ValueError("Use 5–5000 simulation trials.")
@@ -23,11 +31,23 @@ def coverage_experiment(scenario="known_y", *, trials=200, seed=2026):
         true_slope = 0.0 if scenario == "bounded" else 2.0
         sy = np.linspace(0.1, 0.25, len(x)) if scenario == "known_y" else np.full(len(x), 0.15)
         observed_x = x + rng.normal(0, 0.05, len(x)) if scenario == "xy" else x
-        y = true_slope * x + 1 + rng.normal(size=len(x)) * sy
+        cov_y = (
+            np.outer(sy, sy)
+            * 0.5 ** np.abs(np.subtract.outer(np.arange(len(x)), np.arange(len(x))))
+            if scenario == "correlated"
+            else None
+        )
+        noise = (
+            rng.normal(size=len(x)) * sy
+            if cov_y is None
+            else np.linalg.cholesky(cov_y) @ rng.normal(size=len(x))
+        )
+        y = true_slope * x + 1 + noise
         data = Dataset(
             observed_x,
             y,
             sigma_y=None if scenario == "estimated_noise" else sy,
+            cov_y=cov_y,
             sigma_x=np.full(len(x), 0.05) if scenario == "xy" else None,
         )
         try:

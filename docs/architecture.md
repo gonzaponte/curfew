@@ -27,7 +27,12 @@ Input is disabled during fitting. Cancel terminates the worker and starts a
 fresh runtime. Input changes clear results/exports and plots to avoid stale
 scientific conclusions. Failed models remain visible alongside successful fits.
 Fatal initialization errors permit retry. The worker keeps computation off the
-UI thread; nonlinear evaluation counts are bounded.
+UI thread; nonlinear evaluation counts are bounded. Progress messages cover
+model fits, screening, profiles and bootstrap. An in-memory worker cache reuses
+unchanged complete fits, bounded by 16 entries and an approximate 8 MB budget;
+analysis controls do not change the fitting key. No stochastic analysis is
+cached. Editing numerical inputs changes the cache key; cancellation/reload
+clears the cache.
 
 Plotly.js 4.1.1 loads from its CDN. Its modebar provides zoom, pan, hover and PNG
 export. Downloads are created as local Blob URLs. Dataset text is never sent to
@@ -62,4 +67,8 @@ Saved results carry Python/NumPy/SciPy/CURFEW versions and build provenance.
 Imported results are historical and may be recomputed; no saved executable code
 is evaluated beyond the normal restricted custom expression interpreter.
 Build provenance comes from Git HEAD, a dirty-worktree flag and pinned runtime/library versions.
-Browser CI uses the Nix-pinned Chromium package and the real CDN runtime.
+Browser CI uses Nix-pinned Chromium with the real CDN runtime, plus Playwright
+Chromium/Firefox/WebKit against the offline distribution with remote requests
+blocked. `scripts/offline.py` bundles versioned runtime/core files and the
+NumPy/SciPy dependency closure, verifies wheel hashes, rewrites only runtime
+and Plotly URLs in the separate output, and records an asset manifest.

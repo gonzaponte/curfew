@@ -14,7 +14,30 @@
       ];
     in
     {
-      packages.x86_64-linux.browser = nixpkgs.legacyPackages.x86_64-linux.chromium;
+      packages.x86_64-linux = let
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        browsers = pkgs.playwright-driver.selectBrowsers {
+          withChromium = true;
+          withChromiumHeadlessShell = true;
+          withFirefox = true;
+          withWebkit = true;
+          withFfmpeg = false;
+        };
+      in {
+        browser = pkgs.chromium;
+        browser-check = pkgs.writeShellApplication {
+          name = "curfew-browser-check";
+          runtimeInputs = [ pkgs.nodejs pkgs.python312 ];
+          text = ''
+            export PLAYWRIGHT_BROWSERS_PATH=${browsers}
+            export PLAYWRIGHT_MODULE=${pkgs.playwright-test}/lib/node_modules/playwright/index.mjs
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
+            export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
+            exec node scripts/cross-browser.mjs "$@"
+          '';
+        };
+      };
       devShells = nixpkgs.lib.genAttrs systems (
         system:
         let

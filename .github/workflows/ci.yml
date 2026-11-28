@@ -27,6 +27,26 @@ jobs:
       - run: nix develop --command just build
       - run: nix develop --command env CHROME_BIN="$PWD/result/bin/chromium" node scripts/browser-check.mjs
 
+  cross-browser:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@v19
+      - run: nix develop --command just build-offline
+      - run: OFFLINE=1 nix run .#browser-check -- ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.engine }}
+          path: .cache/screenshots
+          include-hidden-files: true
+
   calibration:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

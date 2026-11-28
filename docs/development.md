@@ -43,7 +43,42 @@ rejected session imports and mobile overflow. Ports 18883 and 19229 must be free
 Network access is needed for pinned CDN assets. CI validates those assets daily;
 a CDN outage can fail browser CI independently of offline unit checks.
 
-Firefox and Safari are not yet covered by this automated browser suite.
+A second acceptance suite covers Chromium, Firefox and WebKit with real
+Pyodide/SciPy, independent candidate instances, correlated errors, profiles,
+bootstrap, robust loss, caching, saved analyses and cancellation. On x86-64 Linux:
+
+```sh
+just build-offline
+OFFLINE=1 nix run .#browser-check
+```
+
+Pass `-- firefox` (or `chromium`/`webkit`) to run one engine. The launcher supplies
+the pinned Playwright runner/browsers and Mesa software rendering. It uses port
+18884 and writes screenshots to `.cache/screenshots/`. CI runs each engine and
+uploads screenshots; all external browser requests are blocked in these tests.
+WebKit coverage is not a claim to have tested Apple's Safari binary.
+
+## Offline distribution
+
+`just build-offline` first builds the normal site, then creates `offline-dist/`
+with the same pinned Pyodide, NumPy, SciPy and Plotly versions. Assembly needs an
+internet connection and caches assets in `.cache/offline/`. Scientific wheels
+are checked against the pinned runtime lockfile SHA-256 hashes; the output
+`vendor/manifest.json` records every source URL and file hash. Runtime/core
+assets use versioned HTTPS sources; their recorded hashes are provenance, not
+independent signatures. Third-party assets retain their upstream licensing.
+
+Serve the directory with `python -m http.server 8000 --directory offline-dist`.
+After assembly, all application requests stay on that HTTP origin; no external
+connection is needed. This is a separate static distribution, not a service
+worker installation. Normal `dist/` builds keep CDN loading. Clearing
+`.cache/offline/` forces a fresh asset download.
+
+`just calibrate` produces `.cache/calibration.json` with seeded coverage
+experiments for known/estimated Y noise, both-axis noise, correlated errors,
+boundaries, weak identification and model selection. Reports include withheld
+intervals and binomial uncertainty. The daily/manual calibration CI job uploads
+the report; finite simulation coverage is not a universal calibration guarantee.
 
 ## Session reproducibility
 

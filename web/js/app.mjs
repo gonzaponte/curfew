@@ -195,6 +195,9 @@ async function displayResult(result) {
   if (result.suggestions) {
     $("suggestions-panel").hidden = false;
     renderSuggestions(result.suggestions, (items) => {
+      restoreInstances(
+        getInstances().map((item) => ({ ...item, enabled: false })),
+      );
       document
         .querySelectorAll("#models input")
         .forEach(
@@ -210,7 +213,9 @@ async function displayResult(result) {
     render(result);
     setDiagnostics(result);
     setAdvanced(result);
-    status("Fit complete.");
+    status(
+      result.cached ? "Fit complete. Reused unchanged fits." : "Fit complete.",
+    );
   }
 }
 function start(auto = false) {
@@ -448,11 +453,25 @@ $("load-session").onchange = async (event) => {
       $(id).value = s[key];
     restoreInstances(r.instances || []);
     restoreOptions(r.model_options);
+    for (const [id, value] of [
+      ["profile-points", r.profile?.points ?? 21],
+      ["profile-lower", r.profile?.lower ?? ""],
+      ["profile-upper", r.profile?.upper ?? ""],
+      ["bootstrap-count", r.bootstrap?.repetitions ?? 200],
+      ["bootstrap-seed", r.bootstrap?.seed ?? 0],
+    ])
+      $(id).value = String(value);
     updateUncertainties();
     $("custom-fields").hidden = !$("custom-enabled").checked;
     $("validation-groups-label").hidden = r.validation !== "grouped";
     $("configuration-error").textContent = "";
     if (saved.results) await displayResult(saved.results);
+    if (r.target_id) {
+      $("diagnostic-model").value = r.target_id;
+      $("diagnostic-model").dispatchEvent(new Event("change"));
+    }
+    if (r.profile?.parameter)
+      $("profile-parameter").value = r.profile.parameter;
     $("session-status").textContent =
       "Session restored. Saved results are historical; recompute to verify with the current runtime.";
     $("session-provenance").textContent = JSON.stringify(

@@ -443,6 +443,14 @@ try {
     10,
   );
   const sessionFile = join(downloads, "curfew-session.json");
+  for (let i = 0; i < 100; i++) {
+    try {
+      JSON.parse(await readFile(sessionFile, "utf8"));
+      break;
+    } catch {
+      await sleep(100);
+    }
+  }
   const savedSession = JSON.parse(await readFile(sessionFile, "utf8"));
   assert.equal(
     savedSession.settings.request.model_options.linear.fixed.intercept,

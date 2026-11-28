@@ -32,6 +32,101 @@ function array(value, length) {
     "invalid numeric array",
   );
 }
+function validateAnalyses(data) {
+  if (data.analyses === undefined) return;
+  check(
+    data.analyses &&
+      typeof data.analyses === "object" &&
+      !Array.isArray(data.analyses),
+    "analyses",
+  );
+  const ids = new Set(
+    data.results.filter((fit) => !fit.error).map((fit) => fit.id || fit.name),
+  );
+  for (const [id, analyses] of Object.entries(data.analyses)) {
+    check(
+      ids.has(id) && analyses && typeof analyses === "object",
+      "analysis model",
+    );
+    for (const [type, analysis] of Object.entries(analyses)) {
+      check(
+        ["profile", "bootstrap"].includes(type) &&
+          analysis?.type === type &&
+          analysis.id === id,
+        "analysis type",
+      );
+      check(
+        Array.isArray(analysis.warnings) &&
+          analysis.warnings.every((v) => typeof v === "string"),
+        "analysis warnings",
+      );
+      if (type === "profile") {
+        check(
+          typeof analysis.parameter === "string" &&
+            typeof analysis.statistic_label === "string" &&
+            typeof analysis.threshold === "number" &&
+            analysis.threshold > 0 &&
+            analysis.interval,
+          "profile interval",
+        );
+        for (const key of ["lower", "upper"])
+          check(
+            analysis.interval[key] === null ||
+              typeof analysis.interval[key] === "number",
+            "profile endpoint",
+          );
+        check(
+          Array.isArray(analysis.points) &&
+            analysis.points.length <= 1000 &&
+            analysis.points.every(
+              (p) =>
+                p &&
+                typeof p.value === "number" &&
+                (p.statistic === null || typeof p.statistic === "number"),
+            ),
+          "profile points",
+        );
+      } else {
+        check(
+          Number.isInteger(analysis.requested) &&
+            analysis.requested >= 20 &&
+            analysis.requested <= 2000 &&
+            Number.isInteger(analysis.successful) &&
+            analysis.successful >= 0 &&
+            analysis.successful <= analysis.requested,
+          "bootstrap counts",
+        );
+        check(
+          Array.isArray(analysis.parameter_names) &&
+            analysis.parameter_names.length <= 12 &&
+            analysis.parameter_names.every((v) => typeof v === "string"),
+          "bootstrap parameters",
+        );
+        check(
+          Array.isArray(analysis.samples) &&
+            analysis.samples.length === analysis.successful,
+          "bootstrap samples",
+        );
+        for (const sample of analysis.samples)
+          array(sample, analysis.parameter_names.length);
+        if (analysis.intervals !== null) {
+          check(
+            analysis.intervals && typeof analysis.intervals === "object",
+            "bootstrap intervals",
+          );
+          for (const [name, interval] of Object.entries(analysis.intervals))
+            check(
+              analysis.parameter_names.includes(name) &&
+                interval &&
+                typeof interval.lower === "number" &&
+                typeof interval.upper === "number",
+              "bootstrap interval",
+            );
+        }
+      }
+    }
+  }
+}
 export function validateSession(value) {
   check(
     value && value.format === "curfew-session" && value.schema_version === 1,
@@ -243,6 +338,16 @@ export function validateSession(value) {
     }
     for (const fit of data.results) {
       check(models.has(fit.name), "saved model");
+      if (fit.label !== undefined)
+        check(
+          typeof fit.label === "string" && fit.label.length <= 80,
+          "saved model label",
+        );
+      if (fit.id !== undefined)
+        check(
+          models.has(fit.id) || /^candidate-[A-Za-z0-9-]{1,80}$/.test(fit.id),
+          "saved model ID",
+        );
       if (fit.error) {
         check(typeof fit.error === "string", "fit error");
         continue;
@@ -353,6 +458,7 @@ export function validateSession(value) {
         for (const values of Object.values(fit.inference.bands))
           if (values !== null) array(values, fit.curve_x.length);
     }
+    validateAnalyses(data);
   }
   return value;
 }

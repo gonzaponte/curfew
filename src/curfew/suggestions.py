@@ -84,7 +84,7 @@ def validation_folds(data, strategy="interleaved", groups=None):
     ]
 
 
-def suggest_models(data: Dataset, *, validation="interleaved", groups=None):
+def suggest_models(data: Dataset, *, validation="interleaved", groups=None, progress=None):
     """Return up to five built-in families; never mutate data or choose a winner.
 
     Test the six built-in families, using degree two for the polynomial. Hold out
@@ -140,7 +140,9 @@ def suggest_models(data: Dataset, *, validation="interleaved", groups=None):
     baseline_score = baseline_loss / tested
     response["baseline_score"] = baseline_score
     candidates = []
-    for name in MODEL_NAMES:
+    for index, name in enumerate(MODEL_NAMES):
+        if progress:
+            progress(index, len(MODEL_NAMES), "Screening model families")
         try:
             if name in ("power", "logarithmic") and np.any(data.x <= 0):
                 raise FitError("Requires all X > 0.")
@@ -179,6 +181,8 @@ def suggest_models(data: Dataset, *, validation="interleaved", groups=None):
             )
         except (ValueError, FloatingPointError) as error:
             response["skipped"].append({"name": name, "reason": str(error)})
+    if progress:
+        progress(len(MODEL_NAMES), len(MODEL_NAMES), "Screening model families")
     scale = np.max(np.abs(data.y if data.sigma_y is None else data.y / data.sigma_y))
     numerical_floor = float((100 * np.finfo(float).eps * scale) ** 2)
     if candidates:

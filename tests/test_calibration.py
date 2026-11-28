@@ -3,7 +3,7 @@ import pytest
 from curfew.calibration import coverage_experiment
 
 
-@pytest.mark.parametrize("scenario", ["known_y", "estimated_noise", "xy"])
+@pytest.mark.parametrize("scenario", ["known_y", "estimated_noise", "xy", "correlated"])
 def test_regular_linear_mean_response_coverage(scenario):
     result = coverage_experiment(scenario, trials=160, seed=123)
     assert result["reported"] == 160 and result["failed"] == 0

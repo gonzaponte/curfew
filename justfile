@@ -34,3 +34,11 @@ serve: build
 # Generate a reproducible simulation coverage report.
 calibrate:
     PYTHONPATH=src python scripts/calibrate.py
+
+# Bundle pinned runtime/assets for use without an external connection.
+build-offline: build
+    python scripts/offline.py
+
+# Run real Python/browser checks in Chromium, Firefox and WebKit.
+browser-check: build
+    nix run .#browser-check

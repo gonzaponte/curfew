@@ -121,6 +121,9 @@ but are not cross-platform test guarantees.
 | `nix flake check` | Validate the flake |
 | `just build` | Assemble the static application in dist/ |
 | `just serve` | Build and serve locally at localhost:8000 |
+| `just build-offline` | Bundle pinned runtime and plotting assets in offline-dist/ |
+| `just browser-check` | Run Chromium, Firefox and WebKit acceptance checks (x86-64 Linux) |
+| `just calibrate` | Generate seeded interval-coverage experiments |
 
 Run `just test` or `python -m pytest` from the repository root inside the Nix
 shell. Pytest discovers tests under `tests/` and adds `src/` to its import path,
@@ -148,7 +151,9 @@ and [fitting methods and limitations](docs/fitting-methods.md).
 Fits support no uncertainties, Y uncertainties, or both X/Y uncertainties.
 Local optimization may fail or find a local
 minimum. R² alone is not a model-selection criterion. Runtime and plotting
-assets require an initial internet connection. Licensing remains deferred.
+assets require an initial internet connection for the normal build. An optional
+`just build-offline` distribution runs without external requests after assembly;
+serve `offline-dist/` over local HTTP. Licensing remains deferred.
 
 ## Repository layout
 

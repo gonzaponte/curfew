@@ -15,7 +15,7 @@ def main():
     options = parser.parse_args()
     cases = [
         coverage_experiment(name, trials=options.trials)
-        for name in ["known_y", "estimated_noise", "xy", "bounded", "weak"]
+        for name in ["known_y", "estimated_noise", "xy", "correlated", "bounded", "weak"]
     ]
     cases.append(coverage_experiment("selected", trials=options.selection_trials))
     path = Path(options.output)
