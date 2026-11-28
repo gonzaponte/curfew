@@ -18,3 +18,11 @@ test:
 # Check the foundation, metadata, and scientific Python environment.
 check: lint test
     python -c 'import pathlib, tomllib; import numpy, scipy, pandas; metadata = tomllib.loads(pathlib.Path("pyproject.toml").read_text()); assert metadata["project"]["name"] == "curfew"; print("Project metadata and scientific Python imports OK")'
+
+# Prepare the static application for deployment.
+build:
+    python scripts/build.py
+
+# Serve the static application at http://localhost:8000.
+serve: build
+    python -m http.server 8000 --bind 127.0.0.1 --directory dist

@@ -1,6 +1,50 @@
 import {draw} from './plot.mjs';
-export const sample = 'X\tY\n0\t2.10\n0.5\t2.63\n1\t3.36\n1.5\t4.18\n2\t5.52\n2.5\t6.88\n3\t8.98\n3.5\t11.39\n4\t14.82\n4.5\t18.78';
-const data = document.getElementById('data');
-data.value = sample;
-document.getElementById('sample').onclick = () => {data.value = sample;};
-window.addEventListener('load',()=>draw([0,.5,1,1.5,2,2.5,3,3.5,4,4.5],[2.1,2.63,3.36,4.18,5.52,6.88,8.98,11.39,14.82,18.78]).catch(error=>{document.getElementById('status').textContent=error.message;}));
+const $ = id => document.getElementById(id);
+const sample = 'X\tY\n0\t2.10\n0.5\t2.63\n1\t3.36\n1.5\t4.18\n2\t5.52\n2.5\t6.88\n3\t8.98\n3.5\t11.39\n4\t14.82\n4.5\t18.78';
+let worker, ready = false;
+function status(text, error=false) {$('status').textContent=text;$('status').classList.toggle('error',error);}
+function busy(active) {
+  document.querySelectorAll('.inputs input,.inputs select,.inputs textarea,.inputs button').forEach(el=>el.disabled=active);
+  $('fit').disabled=active || !ready;
+  $('cancel').disabled=false;$('cancel').hidden=!active;
+}
+function invalidate() {
+  $('results').replaceChildren();$('count').textContent='Run fit to validate observations';
+  if (globalThis.Plotly) Plotly.purge('plot');
+  status(ready?'Input changed. Run fit to refresh results.':'Loading Python…');
+}
+function loadSample() {$('data').value=sample;$('format').value='table';$('header').checked=true;$('x-column').value='0';$('y-column').value='1';invalidate();}
+function column(id) {const value=$(id).value.trim();return /^\d+$/.test(value)?Number(value):value;}
+function run() {
+  const models=[...document.querySelectorAll('#models input:checked')].map(el=>el.value);
+  if (!models.length) {status('Select at least one model.',true);return;}
+  if (!$('degree').checkValidity()) {$('degree').reportValidity();return;}
+  busy(true);status('Fitting candidate models locally…');
+  worker.postMessage({text:$('data').value,format:$('format').value,header:$('header').checked,x_column:column('x-column'),y_column:column('y-column'),degree:Number($('degree').value),models});
+}
+function start(auto=false) {
+  ready=false;$('fit').disabled=true;$('fit').textContent='Preparing Python…';
+  worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});
+  worker.onmessage=async ({data})=>{
+    if(data.type==='ready') {ready=true;$('fit').textContent='Run fit';busy(false);status('Scientific runtime ready.');if(auto)run();}
+    else if(data.type==='result') {
+      busy(false);
+      try {
+        await draw(data.result.x,data.result.y,data.result.results.filter(r=>!r.error).map(r=>({x:r.curve_x,y:r.curve_y,label:r.name})));
+        $('count').textContent=`${data.result.x.length} observations`;
+        document.dispatchEvent(new CustomEvent('fit-results',{detail:data.result}));
+        status('Fit complete. Review model assumptions and diagnostics.');
+      } catch(error) {status(error.message,true);}
+    } else {busy(false);status(data.error,true);if(data.type==='fatal'){ready=false;$('fit').disabled=false;$('fit').textContent='Retry loading Python';}}
+  };
+  worker.onerror=()=>{ready=false;busy(false);$('fit').disabled=false;$('fit').textContent='Retry loading Python';status('Worker failed. Check your network connection and retry.',true);};
+}
+$('fit').onclick=()=>ready?run():start(true);
+$('cancel').onclick=()=>{worker.terminate();busy(false);status('Fit cancelled. Restarting Python…');start();};
+$('sample').onclick=loadSample;
+$('upload').onchange=async event=>{
+  const file=event.target.files[0];if(!file)return;
+  try {$('data').value=await file.text();$('format').value='csv';invalidate();}catch(error){status(`File could not be read: ${error.message}`,true);}
+};
+document.querySelector('.inputs').addEventListener('input',event=>{if(event.target.id!=='upload')invalidate();});
+loadSample();start(true);
