@@ -30,3 +30,7 @@ build:
 # Serve the static application at http://localhost:8000.
 serve: build
     python -m http.server 8000 --bind 127.0.0.1 --directory dist
+
+# Generate a reproducible simulation coverage report.
+calibrate:
+    PYTHONPATH=src python scripts/calibrate.py
