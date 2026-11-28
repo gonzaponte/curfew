@@ -14,7 +14,7 @@ fits each requested model independently, computes diagnostics and generates
 300 curve samples. JSON responses contain observations, model equations,
 parameters, diagnostics, warnings, curve samples and per-model errors.
 Non-finite results cannot be serialized. No numerical fitting or metrics are
-implemented in JavaScript; residual CSV export only subtracts exported values.
+implemented in JavaScript; exported residuals are computed by the Python engine.
 
 Input is disabled during fitting. Cancel terminates the worker and starts a
 fresh runtime. Input changes clear results/exports and plots to avoid stale

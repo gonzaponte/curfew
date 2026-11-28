@@ -33,6 +33,7 @@ def run(payload):
                 metrics=metrics(data.y, result.fitted),
                 warnings=result.warnings,
                 fitted=result.fitted.tolist(),
+                residuals=(data.y - result.fitted).tolist(),
                 curve_x=grid.tolist(),
                 curve_y=result.model.evaluate(grid, result.parameters).tolist(),
             )

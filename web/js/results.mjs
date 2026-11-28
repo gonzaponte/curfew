@@ -8,7 +8,7 @@ export function parameterCSV(parameters) {
   return 'parameter,value\n'+Object.entries(parameters).map(([name,value])=>`${name},${value}`).join('\n')+'\n';
 }
 export function fittedCSV(data,result) {
-  return 'x,y,fitted,residual\n'+data.x.map((x,i)=>`${x},${data.y[i]},${result.fitted[i]},${data.y[i]-result.fitted[i]}`).join('\n')+'\n';
+  return 'x,y,fitted,residual\n'+data.x.map((x,i)=>`${x},${data.y[i]},${result.fitted[i]},${result.residuals[i]}`).join('\n')+'\n';
 }
 function number(value) {return value===null?'Undefined':Number(value).toPrecision(6);}
 export function render(data) {
