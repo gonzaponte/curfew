@@ -108,8 +108,9 @@ residuals divide by σy. For X/Y fits the normalized corrections are
 (ξ−X)/σx and (f(ξ)−Y)/σy; their combined squared norm reproduces χ².
 They are not interchangeable with vertical residuals.
 
-Parameter standard errors and correlations use a scale-aware finite-difference
-Jacobian at the optimum. Without supplied uncertainties covariance is scaled
+Parameter standard errors and correlations use analytic Jacobians for built-in
+models and adaptive finite differences for custom expressions. Unstable custom
+derivatives suppress inference with a rescaling/domain warning. Without supplied uncertainties covariance is scaled
 by χ²/ν. With supplied uncertainties their scale is treated as absolute. For
 X/Y errors, nuisance X coordinates are eliminated locally using the Schur
 complement, giving effective local variance σy²+(df/dx)²σx² in the information

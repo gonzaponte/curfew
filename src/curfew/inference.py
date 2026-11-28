@@ -5,25 +5,89 @@ from scipy.stats import norm, t
 
 
 def derivative(function, values):
-    """Scale-aware central differences, with a one-sided domain fallback."""
+    """Adaptive central differences for custom functions; reject unstable estimates."""
     values = np.asarray(values, dtype=float)
     base = function(values)
     columns = []
     for index in range(len(values)):
         step = np.cbrt(np.finfo(float).eps) * max(abs(values[index]), 1.0)
-        plus = values.copy()
-        plus[index] += step
-        minus = values.copy()
-        minus[index] -= step
-        try:
-            column = (function(plus) - function(minus)) / (2 * step)
-        except (ValueError, FloatingPointError):
+        previous = None
+        for attempt in range(14):
+            plus = values.copy()
+            plus[index] += step
+            minus = values.copy()
+            minus[index] -= step
             try:
-                column = (function(plus) - base) / step
+                with np.errstate(over="raise", invalid="raise", divide="raise"):
+                    try:
+                        column = (function(plus) - function(minus)) / (2 * step)
+                    except (ValueError, FloatingPointError):
+                        try:
+                            column = (function(plus) - base) / step
+                        except (ValueError, FloatingPointError):
+                            column = (base - function(minus)) / step
+                if not np.all(np.isfinite(column)):
+                    raise ValueError("Non-finite derivative.")
+                if previous is not None and np.max(np.abs(column - previous)) <= 1e-5 * max(
+                    float(np.max(np.abs(column))), 1e-300
+                ):
+                    columns.append(column)
+                    break
+                previous = column
             except (ValueError, FloatingPointError):
-                column = (base - function(minus)) / step
-        columns.append(column)
+                pass
+            step /= 10
+        else:
+            raise ValueError(
+                "Numerical derivative is unstable; rescale parameters or review the expression domain."
+            )
     return np.column_stack(columns) if columns else np.empty((len(base), 0))
+
+
+def model_derivatives(model, x, p):
+    """Analytic parameter and X derivatives for built-ins, adaptive fallback otherwise."""
+    x = np.asarray(x, dtype=float)
+    p = np.asarray(p, dtype=float)
+    ones = np.ones_like(x)
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        if model.name == "linear":
+            return np.column_stack([x, ones]), ones * p[0]
+        if model.name == "polynomial":
+            return np.polynomial.polynomial.polyvander(
+                x, len(p) - 1
+            ), np.polynomial.polynomial.polyval(x, np.polynomial.polynomial.polyder(p))
+        if model.name == "logarithmic":
+            return np.column_stack([np.log(x), ones]), p[0] / x
+        if model.name == "exponential":
+            term = np.exp(p[1] * x)
+            return np.column_stack([term, p[0] * x * term]), p[0] * p[1] * term
+        if model.name == "power":
+            term = x ** p[1]
+            return np.column_stack([term, p[0] * term * np.log(x)]), p[0] * p[1] * x ** (p[1] - 1)
+        if model.name == "gaussian":
+            q = (x - p[1]) / p[2]
+            term = np.exp(-0.5 * q**2)
+            return np.column_stack(
+                [term, p[0] * term * q / p[2], p[0] * term * q**2 / p[2], ones]
+            ), -p[0] * term * q / p[2]
+    jacobian = derivative(lambda values: model.evaluate(x, values), p)
+    step = np.cbrt(np.finfo(float).eps) * np.maximum(np.abs(x), 1.0)
+    previous = None
+    for attempt in range(14):
+        try:
+            try:
+                slope = (model.evaluate(x + step, p) - model.evaluate(x - step, p)) / (2 * step)
+            except (ValueError, FloatingPointError):
+                slope = (model.evaluate(x + step, p) - model.evaluate(x, p)) / step
+            if previous is not None and np.max(np.abs(slope - previous)) <= 1e-5 * max(
+                float(np.max(np.abs(slope))), 1e-300
+            ):
+                return jacobian, slope
+            previous = slope
+        except (ValueError, FloatingPointError):
+            pass
+        step /= 10
+    raise ValueError("X derivative is unstable; rescale X or review the expression domain.")
 
 
 def parameter_inference(data, result, grid=None):
@@ -41,7 +105,7 @@ def parameter_inference(data, result, grid=None):
     }
     try:
         x = result.adjusted_x
-        jacobian = derivative(lambda p: result.model.evaluate(x, p), result.parameters)
+        jacobian, slope = model_derivatives(result.model, x, result.parameters)
         if data.sigma_y is None:
             variance = np.full(len(x), result.chi2 / result.dof)
             scale = 1.0
@@ -49,16 +113,6 @@ def parameter_inference(data, result, grid=None):
         else:
             variance = data.sigma_y**2
             if data.sigma_x is not None:
-                step = np.cbrt(np.finfo(float).eps) * np.maximum(np.abs(x), 1.0)
-                try:
-                    slope = (
-                        result.model.evaluate(x + step, result.parameters)
-                        - result.model.evaluate(x - step, result.parameters)
-                    ) / (2 * step)
-                except (ValueError, FloatingPointError):
-                    slope = (
-                        result.model.evaluate(x + step, result.parameters) - result.adjusted_fitted
-                    ) / step
                 variance = variance + (slope * data.sigma_x) ** 2
             weighted = jacobian[:, free] / np.sqrt(variance)[:, None]
             scale = 1.0
@@ -92,9 +146,7 @@ def parameter_inference(data, result, grid=None):
             )
         bands = None
         if grid is not None:
-            derivative_grid = derivative(
-                lambda p: result.model.evaluate(grid, p), result.parameters
-            )
+            derivative_grid, _ = model_derivatives(result.model, grid, result.parameters)
             response_variance = np.maximum(
                 np.einsum("ij,jk,ik->i", derivative_grid, covariance, derivative_grid), 0
             )

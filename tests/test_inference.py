@@ -31,3 +31,16 @@ def test_estimated_noise_and_nonidentifiable_model():
     result = fit(data, model, initial=[1, 1])
     info = parameter_inference(data, result, x)
     assert not info["identifiable"] and info["covariance"] is None
+
+
+def test_analytic_derivatives_resolve_large_x_small_rate():
+    from curfew.inference import model_derivatives
+    from curfew.models import get_model
+
+    x = np.linspace(0, 1e9, 20)
+    p = np.array([2.0, 1e-9])
+    jacobian, slope = model_derivatives(get_model("exponential"), x, p)
+    np.testing.assert_allclose(jacobian[:, 1], 2 * x * np.exp(1e-9 * x), rtol=1e-12)
+    np.testing.assert_allclose(slope, 2e-9 * np.exp(1e-9 * x), rtol=1e-12)
+    data = Dataset(x, 2 * np.exp(1e-9 * x), sigma_y=np.full(len(x), 0.1))
+    assert not parameter_inference(data, fit(data, "exponential"))["identifiable"]
