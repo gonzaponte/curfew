@@ -12,3 +12,10 @@ from log-linear regression or peak location/spread. Gaussian sigma is bounded po
 An explicit initial vector can be passed to fit(). Fits require more observations
 than parameters. Rank deficiency is rejected; conditioning and covariance warnings
 are exposed. Nonlinear convergence is local and is not proof of scientific validity.
+
+SSR = sum((observed-predicted)^2); RMSE = sqrt(SSR/n); MAE = mean(abs(residual)).
+R² = 1 - SSR/sum((observed-mean(observed))^2). R² is undefined (null) for
+constant observations and may be negative. It is not a probability or a reliable
+sole criterion for nonlinear model selection. Adding polynomial terms can improve
+in-sample metrics while worsening predictions. Comparisons preserve user order;
+no winner is automatically chosen. Fits are unweighted, with no uncertainty model.
