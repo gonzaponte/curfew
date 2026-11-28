@@ -6,6 +6,10 @@ default:
 lint:
     ruff check .
     ruff format --check .
+    node --check web/js/app.mjs
+    node --check web/js/worker.mjs
+    node --check web/js/plot.mjs
+    node --check web/js/results.mjs
 
 # Format Python sources.
 format:
@@ -14,6 +18,7 @@ format:
 # Run the CPython test suite.
 test:
     python -m pytest
+    node --test tests/*.test.mjs
 
 # Check the foundation, metadata, and scientific Python environment.
 check: lint test
