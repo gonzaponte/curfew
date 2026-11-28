@@ -26,67 +26,8 @@
       <div class="workspace">
         <section class="panel inputs" aria-labelledby="data-title">
           <h2 id="data-title">Observations</h2>
-          <div class="toolbar">
-            <button id="sample" type="button">Load example</button
-            ><label class="upload"
-              >Upload CSV<input id="upload" type="file" accept=".csv,text/csv"
-            /></label>
-          </div>
-          <label for="data">Experimental data</label
-          ><textarea
-            id="data"
-            spellcheck="false"
-            rows="12"
-            aria-describedby="data-help"
-          ></textarea>
-          <p id="data-help" class="hint">
-            Paste X/Y observations. Decimal points and scientific notation
-            supported.
-          </p>
-          <div class="pair">
-            <label
-              >Format<select id="format">
-                <option value="table">Tabs / spaces</option>
-                <option value="csv">CSV</option>
-              </select></label
-            ><label class="checkbox"
-              ><input id="header" type="checkbox" checked />First row is a
-              header</label
-            >
-          </div>
-          <div class="pair">
-            <label
-              >X column<input
-                id="x-column"
-                value="0"
-                placeholder="Index or header name" /></label
-            ><label
-              >Y column<input
-                id="y-column"
-                value="1"
-                placeholder="Index or header name"
-            /></label>
-          </div>
-          <p class="hint">
-            CSV columns: zero-based index or exact header name.
-          </p>
-          <label for="uncertainties">Measurement uncertainties (1σ)</label>
-          <select id="uncertainties">
-            <option value="none">None</option>
-            <option value="y">Y only</option>
-            <option value="xy">X and Y</option>
-          </select>
-          <div id="uncertainty-columns" hidden>
-            <div class="pair">
-              <label id="sigma-x-label" hidden
-                >σx column<input id="sigma-x-column" value="2"
-              /></label>
-              <label>σy column<input id="sigma-y-column" value="2" /></label>
-            </div>
-          </div>
-          <p id="uncertainty-help" class="hint">
-            No uncertainties: unit σy weights. χ² equals SSR.
-          </p>
+          <p id="dataset-summary" class="hint">Example dataset loaded</p>
+          <button id="edit-data" type="button">Edit data</button>
           <h2>Candidate models</h2>
           <fieldset id="models">
             <legend class="hint">Select one or more models</legend>
@@ -224,7 +165,114 @@ a * exp(b*x) + c</textarea>
             >
               Diagnostics
             </button>
+            <button
+              role="tab"
+              id="tab-data"
+              data-tab="data"
+              aria-controls="view-data"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Data
+            </button>
           </nav>
+          <section
+            id="view-data"
+            role="tabpanel"
+            aria-labelledby="tab-data"
+            class="panel"
+            hidden
+          >
+            <h2>Data and uncertainties</h2>
+            <div class="inputs data-controls">
+              <div class="toolbar">
+                <button id="sample" type="button">Load example</button
+                ><label class="upload"
+                  >Upload CSV<input
+                    id="upload"
+                    type="file"
+                    accept=".csv,text/csv"
+                /></label>
+              </div>
+              <label for="data">Experimental data</label
+              ><textarea
+                id="data"
+                spellcheck="false"
+                rows="12"
+                aria-describedby="data-help"
+              ></textarea>
+              <p id="data-help" class="hint">
+                Paste X/Y observations. Decimal points and scientific notation
+                supported.
+              </p>
+              <div class="pair">
+                <label
+                  >Format<select id="format">
+                    <option value="table">Tabs / spaces</option>
+                    <option value="csv">CSV</option>
+                  </select></label
+                ><label class="checkbox"
+                  ><input id="header" type="checkbox" checked />First row is a
+                  header</label
+                >
+              </div>
+              <div class="pair">
+                <label
+                  >X column<input
+                    id="x-column"
+                    value="0"
+                    placeholder="Index or header name" /></label
+                ><label
+                  >Y column<input
+                    id="y-column"
+                    value="1"
+                    placeholder="Index or header name"
+                /></label>
+              </div>
+              <p class="hint">
+                CSV columns: zero-based index or exact header name.
+              </p>
+              <label for="uncertainties">Measurement uncertainties (1σ)</label>
+              <select id="uncertainties">
+                <option value="none">None</option>
+                <option value="y">Y only</option>
+                <option value="xy">X and Y</option>
+              </select>
+              <div id="uncertainty-columns" hidden>
+                <div class="pair">
+                  <label id="sigma-x-label" hidden
+                    >σx column<input id="sigma-x-column" value="2"
+                  /></label>
+                  <label
+                    >σy column<input id="sigma-y-column" value="2"
+                  /></label>
+                </div>
+              </div>
+              <p id="uncertainty-help" class="hint">
+                No uncertainties: unit σy weights. χ² equals SSR.
+              </p>
+              <div class="pair">
+                <label
+                  >X label<input
+                    id="x-label"
+                    value="X"
+                    maxlength="100" /></label
+                ><label>X unit<input id="x-unit" maxlength="50" /></label>
+              </div>
+              <div class="pair">
+                <label
+                  >Y label<input
+                    id="y-label"
+                    value="Y"
+                    maxlength="100" /></label
+                ><label>Y unit<input id="y-unit" maxlength="50" /></label>
+              </div>
+              <button id="preview-data" disabled>Validate and preview</button>
+            </div>
+            <p id="preview-status" class="hint" role="status"></p>
+            <div id="data-preview" class="table-scroll"></div>
+            <button id="apply-data" hidden>Apply table edits</button>
+          </section>
           <div
             id="view-fit"
             role="tabpanel"

@@ -1,5 +1,11 @@
+import {
+  clearPreview,
+  renderPreview,
+  applyEdits,
+  tableDirty,
+} from "./data-editor.mjs";
 import { setupConfiguration, modelOptions } from "./configuration.mjs";
-import { setupTabs } from "./tabs.mjs";
+import { setupTabs, activateTab } from "./tabs.mjs";
 import { setDiagnostics, drawDiagnostics } from "./diagnostics.mjs";
 import { draw } from "./plot.mjs";
 import { render } from "./results.mjs";
@@ -22,6 +28,7 @@ function busy(active) {
     .forEach((el) => (el.disabled = active));
   $("fit").disabled = active || !ready;
   $("suggest").disabled = active || !ready;
+  $("preview-data").disabled = active || !ready;
   $("cancel").disabled = false;
   $("cancel").hidden = !active;
 }
@@ -38,6 +45,7 @@ function invalidate() {
   );
 }
 function loadSample() {
+  clearPreview();
   $("data").value = sample;
   $("format").value = "table";
   $("header").checked = true;
@@ -52,6 +60,11 @@ function column(id) {
   return /^\d+$/.test(value) ? Number(value) : value;
 }
 function run(action = "fit") {
+  if (action !== "preview" && tableDirty()) {
+    status("Apply table edits before fitting or suggesting models.", true);
+    activateTab("data");
+    return;
+  }
   const models = [...document.querySelectorAll("#models input:checked")].map(
     (el) => el.value,
   );
@@ -111,6 +124,7 @@ function start(auto = false) {
   $("fit").disabled = true;
   $("fit").textContent = "Preparing Python…";
   $("suggest").disabled = true;
+  $("preview-data").disabled = true;
   worker = new Worker(new URL("./worker.mjs", import.meta.url), {
     type: "module",
   });
@@ -124,6 +138,14 @@ function start(auto = false) {
     } else if (data.type === "result") {
       busy(false);
       try {
+        if (data.result.preview) {
+          renderPreview(data.result.preview, () => {
+            invalidate();
+            status("Table has unapplied edits. Apply before fitting.");
+          });
+          status("Data preview ready.");
+          return;
+        }
         latestResult = data.result;
         await draw(
           data.result.x,
@@ -139,6 +161,8 @@ function start(auto = false) {
           { sigma_x: data.result.sigma_x, sigma_y: data.result.sigma_y },
         );
         $("count").textContent = `${data.result.x.length} observations`;
+        $("dataset-summary").textContent =
+          `${data.result.x.length} validated observations`;
         if (data.result.suggestions) {
           $("suggestions-panel").hidden = false;
           renderSuggestions(data.result.suggestions, (items) => {
@@ -170,6 +194,7 @@ function start(auto = false) {
       if (data.type === "fatal") {
         ready = false;
         $("suggest").disabled = true;
+        $("preview-data").disabled = true;
         $("fit").disabled = false;
         $("fit").textContent = "Retry loading Python";
       }
@@ -183,6 +208,24 @@ function start(auto = false) {
     status("Worker failed. Check your network connection and retry.", true);
   };
 }
+$("edit-data").onclick = () => activateTab("data");
+$("preview-data").onclick = () => run("preview");
+$("apply-data").onclick = () => {
+  const edited = applyEdits();
+  if (!edited) return;
+  $("data").value = edited.text;
+  $("format").value = "csv";
+  $("header").checked = edited.has_header;
+  $("x-column").value = String(edited.roles.X);
+  $("y-column").value = String(edited.roles.Y);
+  if (edited.roles.sigma_x !== undefined)
+    $("sigma-x-column").value = String(edited.roles.sigma_x);
+  if (edited.roles.sigma_y !== undefined)
+    $("sigma-y-column").value = String(edited.roles.sigma_y);
+  updateUncertainties();
+  invalidate();
+  run("preview");
+};
 $("suggest").onclick = () => run("suggest");
 $("fit").onclick = () => (ready ? run() : start(true));
 $("cancel").onclick = () => {
@@ -196,6 +239,7 @@ $("upload").onchange = async (event) => {
   const file = event.target.files[0];
   if (!file) return;
   try {
+    clearPreview();
     $("data").value = await file.text();
     $("format").value = "csv";
     updateUncertainties();
@@ -204,9 +248,16 @@ $("upload").onchange = async (event) => {
     status(`File could not be read: ${error.message}`, true);
   }
 };
-document.querySelector(".inputs").addEventListener("input", (event) => {
-  if (event.target.id !== "upload") invalidate();
-});
+document.querySelectorAll(".inputs").forEach((container) =>
+  container.addEventListener("input", (event) => {
+    if (event.target.id === "upload") return;
+    if (event.target.id === "config-model") return;
+    if (event.target.id === "data") {
+      clearPreview();
+    }
+    invalidate();
+  }),
+);
 function updateUncertainties() {
   const mode = $("uncertainties").value;
   $("uncertainty-columns").hidden =

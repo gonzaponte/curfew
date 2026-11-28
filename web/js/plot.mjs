@@ -11,6 +11,14 @@ export function draw(x, y, curves = [], uncertainties = {}) {
     throw new Error(
       "Plot library failed to load. Check your connection and reload.",
     );
+  const axisLabel = (axis) => {
+    const name =
+      document.getElementById(axis + "-label")?.value || axis.toUpperCase();
+    const unit = document.getElementById(axis + "-unit")?.value;
+    return (name + (unit ? " (" + unit + ")" : ""))
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  };
   const style = getComputedStyle(document.documentElement);
   const color = (name) =>
     style.getPropertyValue(`--model-${name}`).trim() || "#b5ed80";
@@ -95,12 +103,12 @@ export function draw(x, y, curves = [], uncertainties = {}) {
       },
       plot_bgcolor: "#111925",
       xaxis: {
-        title: { text: "X" },
+        title: { text: axisLabel("x") },
         gridcolor: "#263244",
         zerolinecolor: "#45546b",
       },
       yaxis: {
-        title: { text: "Y" },
+        title: { text: axisLabel("y") },
         gridcolor: "#263244",
         zerolinecolor: "#45546b",
       },

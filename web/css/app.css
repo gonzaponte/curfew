@@ -565,3 +565,19 @@ a:focus-visible {
   max-width: 260px;
   margin: 0 0 8px auto;
 }
+.data-controls {
+  max-width: 720px;
+}
+#data-preview input {
+  min-width: 105px;
+}
+#data-preview [aria-invalid="true"] {
+  border-color: #ff9caa;
+  background: #42202a;
+}
+#data-preview th span {
+  display: block;
+}
+#data-preview button {
+  margin: 10px 10px 0 0;
+}

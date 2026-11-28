@@ -10,11 +10,14 @@ from .diagnostics import residual_diagnostics
 from .fitting import fit
 from .inference import parameter_inference
 from .metrics import metrics
+from .preview import preview_data
 from .suggestions import suggest_models
 
 
 def run(payload):
     request = json.loads(payload)
+    if request.get("action") == "preview":
+        return json.dumps({"preview": preview_data(request)}, allow_nan=False)
     options = {"has_header": request.get("header", False)}
     uncertainty_mode = request.get("uncertainties", "none")
     if uncertainty_mode not in ("none", "y", "xy"):
