@@ -44,6 +44,12 @@ export function drawDiagnostics() {
         const p = document.createElement("p");
         p.className = "hint";
         p.textContent = `Start ${item.start}: ${item.error || "χ² = " + item.chi2.toPrecision(6)}`;
+        if (item.parameters)
+          p.textContent +=
+            " · " +
+            Object.entries(item.parameters)
+              .map(([name, value]) => `${name}=${value.toPrecision(5)}`)
+              .join(", ");
         detail.append(p);
       });
       root.append(detail);
@@ -54,7 +60,7 @@ export function drawDiagnostics() {
     for (const [name, value] of Object.entries(result.parameters)) {
       const line = document.createElement("p");
       const error = inference.standard_errors[name];
-      line.textContent = `${name}: ${value.toPrecision(6)} ± ${error === null ? "unavailable" : error.toPrecision(4)} (1σ)`;
+      line.textContent = `${name}${Object.hasOwn(result.fixed || {}, name) ? " (fixed)" : ""}: ${value.toPrecision(6)} ± ${error === null ? "unavailable" : error.toPrecision(4)} (1σ)`;
       root.append(line);
     }
     inference.warnings.forEach((warning) => {

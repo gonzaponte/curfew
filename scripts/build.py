@@ -21,10 +21,14 @@ def build():
     revision = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True
     )
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True
+    )
     (destination / "build-info.json").write_text(
         json.dumps(
             {
                 "source_commit": revision.stdout.strip() if revision.returncode == 0 else None,
+                "source_dirty": bool(status.stdout.strip()) if status.returncode == 0 else None,
                 "pyodide": "314.0.8",
                 "plotly": "4.1.1",
             }

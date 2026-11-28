@@ -30,6 +30,7 @@ def test_custom_multistart_and_xy_constraints():
     result = fit(data, model, initial=[1, 0.3], bounds={"a": [0, 5], "k": [0, 2]}, starts=3)
     np.testing.assert_allclose(result.parameters, [2, 0.5], atol=1e-5)
     assert len(result.start_diagnostics) == 3
+    assert "parameters" in result.start_diagnostics[0]
     fixed = fit(data, model, initial=[1, 0.5], fixed={"k": 0.5}, starts=2)
     assert fixed.dof == 24
     assert fixed.parameters[1] == 0.5
@@ -49,3 +50,11 @@ def test_custom_multistart_and_xy_constraints():
 def test_invalid_configuration(options):
     with pytest.raises(FitError):
         fit(Dataset(range(10), range(10)), "linear", **options)
+
+
+def test_small_positive_parameter_is_not_misreported_at_zero_bound():
+    x = np.arange(10.0)
+    data = Dataset(x, 2e-7 * x + 3e-7, sigma_y=np.full(10, 1e-9))
+    result = fit(data, "linear", initial=[2e-7, 3e-7], bounds={"slope": [0, None]})
+    assert not result.active_bounds
+    assert parameter_inference(data, result)["identifiable"]

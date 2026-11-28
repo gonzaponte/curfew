@@ -223,7 +223,14 @@ def fit(
         result = _fit_once(
             data, model, degree=degree, initial=initial, max_evaluations=max_evaluations
         )
-        result.start_diagnostics = [{"start": 1, "chi2": result.chi2, "error": None}]
+        result.start_diagnostics = [
+            {
+                "start": 1,
+                "chi2": result.chi2,
+                "error": None,
+                "parameters": dict(zip(model.parameters, result.parameters.tolist())),
+            }
+        ]
         return result
     bounds = {} if bounds is None else bounds
     fixed = {} if fixed is None else fixed
@@ -320,28 +327,51 @@ def fit(
                         (
                             np.isfinite(lower[i])
                             and abs(candidate.parameters[i] - lower[i])
-                            < 1e-6 * max(abs(lower[i]), 1)
+                            < 1e-7 * max(abs(candidate.parameters[i]), abs(lower[i]), 1e-8)
                         )
                         or (
                             np.isfinite(upper[i])
                             and abs(candidate.parameters[i] - upper[i])
-                            < 1e-6 * max(abs(upper[i]), 1)
+                            < 1e-7 * max(abs(candidate.parameters[i]), abs(upper[i]), 1e-8)
                         )
                     )
                 ]
                 results.append(candidate)
-                attempts.append({"start": attempt + 1, "chi2": candidate.chi2, "error": None})
+                attempts.append(
+                    {
+                        "start": attempt + 1,
+                        "chi2": candidate.chi2,
+                        "error": None,
+                        "parameters": dict(zip(names, candidate.parameters.tolist())),
+                    }
+                )
             except (ValueError, FloatingPointError) as error:
                 attempts.append({"start": attempt + 1, "chi2": None, "error": str(error)})
         if not results:
             raise FitError("All starting points failed: " + attempts[0]["error"])
         result = min(results, key=lambda item: item.chi2)
         result.start_diagnostics = attempts
-        if len(results) > 1 and max(item.chi2 for item in results) > result.chi2 + max(
-            0.01 * result.chi2, 1e-10
-        ):
+        response_scale = float(
+            np.max(np.abs(data.y if data.sigma_y is None else data.y / data.sigma_y))
+        )
+        tolerance = max(
+            0.01 * result.chi2,
+            float((100 * np.finfo(float).eps * response_scale) ** 2 * len(data.x)),
+        )
+        if len(results) > 1 and max(item.chi2 for item in results) > result.chi2 + tolerance:
             result.warnings.append(
                 "Different starting points reached different objective values; inspect the start diagnostics."
+            )
+        if any(
+            other.chi2 <= result.chi2 + tolerance
+            and np.linalg.norm(
+                (other.parameters - result.parameters) / np.maximum(np.abs(result.parameters), 1)
+            )
+            > 0.05
+            for other in results
+        ):
+            result.warnings.append(
+                "Similar objective values were reached with different parameter values; inspect identifiability and start outcomes."
             )
         return result
     except (TypeError, ValueError, OverflowError) as error:

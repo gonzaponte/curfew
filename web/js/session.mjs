@@ -158,6 +158,37 @@ export function validateSession(value) {
       Array.isArray(data.results) && data.results.length <= 7,
       "saved fits",
     );
+    if (data.suggestions) {
+      const suggestion = data.suggestions;
+      check(
+        Array.isArray(suggestion.items) &&
+          suggestion.items.length <= 5 &&
+          typeof suggestion.note === "string" &&
+          typeof suggestion.score_label === "string",
+        "suggestions",
+      );
+      check(
+        Array.isArray(suggestion.skipped) &&
+          suggestion.skipped.every(
+            (item) =>
+              typeof item.name === "string" && typeof item.reason === "string",
+          ),
+        "skipped suggestions",
+      );
+      for (const item of suggestion.items)
+        check(
+          models.has(item.name) &&
+            typeof item.equation === "string" &&
+            typeof item.score === "number" &&
+            item.score >= 0 &&
+            typeof item.score_spread === "number" &&
+            item.score_spread >= 0 &&
+            Number.isInteger(item.parameter_count) &&
+            Array.isArray(item.warnings) &&
+            item.warnings.every((v) => typeof v === "string"),
+          "suggested model",
+        );
+    }
     for (const fit of data.results) {
       check(models.has(fit.name), "saved model");
       if (fit.error) {
