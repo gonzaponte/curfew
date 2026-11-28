@@ -581,3 +581,12 @@ a:focus-visible {
 #data-preview button {
   margin: 10px 10px 0 0;
 }
+#session-provenance {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.session-controls {
+  flex-wrap: wrap;
+}

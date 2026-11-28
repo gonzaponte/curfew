@@ -1,10 +1,15 @@
+import { createSession, readSession, downloadSession } from "./session.mjs";
 import {
   clearPreview,
   renderPreview,
   applyEdits,
   tableDirty,
 } from "./data-editor.mjs";
-import { setupConfiguration, modelOptions } from "./configuration.mjs";
+import {
+  setupConfiguration,
+  modelOptions,
+  restoreOptions,
+} from "./configuration.mjs";
 import { setupTabs, activateTab } from "./tabs.mjs";
 import { setDiagnostics, drawDiagnostics } from "./diagnostics.mjs";
 import { draw } from "./plot.mjs";
@@ -46,6 +51,10 @@ function invalidate() {
 }
 function loadSample() {
   clearPreview();
+  $("x-label").value = "X";
+  $("y-label").value = "Y";
+  $("x-unit").value = "";
+  $("y-unit").value = "";
   $("data").value = sample;
   $("format").value = "table";
   $("header").checked = true;
@@ -58,6 +67,38 @@ function loadSample() {
 function column(id) {
   const value = $(id).value.trim();
   return /^\d+$/.test(value) ? Number(value) : value;
+}
+function requestSnapshot(action = "fit") {
+  const models = [...document.querySelectorAll("#models input:checked")].map(
+    (el) => el.value,
+  );
+  return {
+    action,
+    model_options: modelOptions(),
+    validation: $("validation").value,
+    validation_groups: $("validation-groups")
+      .value.split(",")
+      .map((value) => value.trim()),
+    text: $("data").value,
+    format: $("format").value,
+    header: $("header").checked,
+    x_column: column("x-column"),
+    y_column: column("y-column"),
+    uncertainties: $("uncertainties").value,
+    sigma_x_column: column("sigma-x-column"),
+    sigma_y_column: column("sigma-y-column"),
+    degree: Number($("degree").value),
+    models,
+    custom: {
+      expression: $("custom-expression").value,
+      parameters: $("custom-parameters")
+        .value.split(",")
+        .map((value) => value.trim()),
+      initial: $("custom-initial")
+        .value.split(",")
+        .map((value) => value.trim()),
+    },
+  };
 }
 function run(action = "fit") {
   if (action !== "preview" && tableDirty()) {
@@ -90,33 +131,45 @@ function run(action = "fit") {
       ? "Evaluating candidate models on held-out data…"
       : "Fitting candidate models locally…",
   );
-  worker.postMessage({
-    action,
-    model_options: modelOptions(),
-    validation: $("validation").value,
-    validation_groups: $("validation-groups")
-      .value.split(",")
-      .map((value) => value.trim()),
-    text: $("data").value,
-    format: $("format").value,
-    header: $("header").checked,
-    x_column: column("x-column"),
-    y_column: column("y-column"),
-    uncertainties: $("uncertainties").value,
-    sigma_x_column: column("sigma-x-column"),
-    sigma_y_column: column("sigma-y-column"),
-    degree: Number($("degree").value),
-    models,
-    custom: {
-      expression: $("custom-expression").value,
-      parameters: $("custom-parameters")
-        .value.split(",")
-        .map((value) => value.trim()),
-      initial: $("custom-initial")
-        .value.split(",")
-        .map((value) => value.trim()),
-    },
-  });
+  worker.postMessage(requestSnapshot(action));
+}
+async function displayResult(result) {
+  latestResult = result;
+  await draw(
+    result.x,
+    result.y,
+    result.results
+      .filter((r) => !r.error)
+      .map((r) => ({
+        x: r.curve_x,
+        y: r.curve_y,
+        label: r.name,
+        inference: r.inference,
+      })),
+    { sigma_x: result.sigma_x, sigma_y: result.sigma_y },
+  );
+  $("count").textContent = `${result.x.length} observations`;
+  $("dataset-summary").textContent =
+    `${result.x.length} validated observations`;
+  if (result.suggestions) {
+    $("suggestions-panel").hidden = false;
+    renderSuggestions(result.suggestions, (items) => {
+      document
+        .querySelectorAll("#models input")
+        .forEach(
+          (el) => (el.checked = items.some((item) => item.name === el.value)),
+        );
+      $("custom-fields").hidden = true;
+      if (items.some((item) => item.name === "polynomial"))
+        $("degree").value = "2";
+      run();
+    });
+    status("Suggestions ready. Review the scores before choosing models.");
+  } else {
+    render(result);
+    setDiagnostics(result);
+    status("Fit complete.");
+  }
 }
 function start(auto = false) {
   worker?.terminate();
@@ -146,45 +199,7 @@ function start(auto = false) {
           status("Data preview ready.");
           return;
         }
-        latestResult = data.result;
-        await draw(
-          data.result.x,
-          data.result.y,
-          data.result.results
-            .filter((r) => !r.error)
-            .map((r) => ({
-              x: r.curve_x,
-              y: r.curve_y,
-              label: r.name,
-              inference: r.inference,
-            })),
-          { sigma_x: data.result.sigma_x, sigma_y: data.result.sigma_y },
-        );
-        $("count").textContent = `${data.result.x.length} observations`;
-        $("dataset-summary").textContent =
-          `${data.result.x.length} validated observations`;
-        if (data.result.suggestions) {
-          $("suggestions-panel").hidden = false;
-          renderSuggestions(data.result.suggestions, (items) => {
-            document
-              .querySelectorAll("#models input")
-              .forEach(
-                (el) =>
-                  (el.checked = items.some((item) => item.name === el.value)),
-              );
-            $("custom-fields").hidden = true;
-            if (items.some((item) => item.name === "polynomial"))
-              $("degree").value = "2";
-            run();
-          });
-          status(
-            "Suggestions ready. Review the scores before choosing models.",
-          );
-        } else {
-          render(data.result);
-          setDiagnostics(data.result);
-          status("Fit complete.");
-        }
+        await displayResult(data.result);
       } catch (error) {
         status(error.message, true);
       }
@@ -252,7 +267,18 @@ document.querySelectorAll(".inputs").forEach((container) =>
   container.addEventListener("input", (event) => {
     if (event.target.id === "upload") return;
     if (event.target.id === "config-model") return;
-    if (event.target.id === "data") {
+    if (
+      [
+        "data",
+        "format",
+        "header",
+        "uncertainties",
+        "x-column",
+        "y-column",
+        "sigma-x-column",
+        "sigma-y-column",
+      ].includes(event.target.id)
+    ) {
       clearPreview();
     }
     invalidate();
@@ -294,6 +320,94 @@ $("band-mode").onchange = () => {
 };
 $("validation").onchange = () =>
   ($("validation-groups-label").hidden = $("validation").value !== "grouped");
+const buildInfo = fetch(new URL("../build-info.json", import.meta.url))
+  .then((response) => (response.ok ? response.json() : {}))
+  .catch(() => ({}));
+function settingsSnapshot() {
+  return {
+    request: requestSnapshot("fit"),
+    x_label: $("x-label").value,
+    y_label: $("y-label").value,
+    x_unit: $("x-unit").value,
+    y_unit: $("y-unit").value,
+    band_mode: $("band-mode").value,
+  };
+}
+$("save-session").onclick = async () => {
+  try {
+    if (tableDirty()) throw new Error("Apply table edits before saving.");
+    const session = await createSession(
+      settingsSnapshot(),
+      latestResult,
+      await buildInfo,
+    );
+    downloadSession(session);
+    $("session-status").textContent = "Session saved.";
+  } catch (error) {
+    $("session-status").textContent = error.message;
+  }
+};
+$("load-session").onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 20_000_000) throw new Error("Session file exceeds 20 MB.");
+    const saved = await readSession(await file.text());
+    const s = saved.settings,
+      r = s.request;
+    clearPreview();
+    invalidate();
+    for (const [id, key] of [
+      ["data", "text"],
+      ["format", "format"],
+      ["x-column", "x_column"],
+      ["y-column", "y_column"],
+      ["uncertainties", "uncertainties"],
+      ["sigma-x-column", "sigma_x_column"],
+      ["sigma-y-column", "sigma_y_column"],
+      ["degree", "degree"],
+      ["validation", "validation"],
+    ])
+      $(id).value = String(r[key]);
+    $("header").checked = r.header;
+    $("validation-groups").value = r.validation_groups.join(", ");
+    document
+      .querySelectorAll("#models input")
+      .forEach((el) => (el.checked = r.models.includes(el.value)));
+    $("custom-expression").value = r.custom.expression;
+    $("custom-parameters").value = r.custom.parameters.join(", ");
+    $("custom-initial").value = r.custom.initial.join(", ");
+    for (const [id, key] of [
+      ["x-label", "x_label"],
+      ["y-label", "y_label"],
+      ["x-unit", "x_unit"],
+      ["y-unit", "y_unit"],
+      ["band-mode", "band_mode"],
+    ])
+      $(id).value = s[key];
+    restoreOptions(r.model_options);
+    updateUncertainties();
+    $("custom-fields").hidden = !$("custom-enabled").checked;
+    $("validation-groups-label").hidden = r.validation !== "grouped";
+    $("configuration-error").textContent = "";
+    if (saved.results) await displayResult(saved.results);
+    $("session-status").textContent =
+      "Session restored. Saved results are historical; recompute to verify with the current runtime.";
+    $("session-provenance").textContent = JSON.stringify(
+      { created_at: saved.created_at, ...saved.provenance },
+      null,
+      2,
+    );
+    status("Session loaded. Recompute fits to verify saved results.");
+    activateTab("fit");
+  } catch (error) {
+    $("session-status").textContent = error.message;
+  }
+};
+$("recompute-session").onclick = () => {
+  activateTab("fit");
+  run();
+};
 setupConfiguration();
 setupTabs();
 $("diagnostic-model").onchange = drawDiagnostics;

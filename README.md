@@ -125,7 +125,7 @@ python -m build --wheel --no-isolation
 ```
 
 The wheel is written to `dist/`. In a separate Python 3.12+ environment with
-pip available, install it using `python -m pip install dist/curfew-0.1.0-py3-none-any.whl`.
+pip available, install it using `python -m pip install dist/curfew-0.2.0-py3-none-any.whl`.
 This installs the declared scientific dependencies as needed. Outside Nix,
 dependency versions are not locked.
 

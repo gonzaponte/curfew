@@ -1,9 +1,12 @@
 """JSON boundary for worker messages; numerical work stays in Python."""
 
 import json
+import sys
 
 import numpy as np
+import scipy
 
+from . import __version__
 from .custom import create_custom_model
 from .data import parse_csv, parse_table
 from .diagnostics import residual_diagnostics
@@ -14,10 +17,20 @@ from .preview import preview_data
 from .suggestions import suggest_models
 
 
+def _serialize(payload):
+    payload["versions"] = {
+        "curfew": __version__,
+        "python": sys.version.split()[0],
+        "numpy": np.__version__,
+        "scipy": scipy.__version__,
+    }
+    return json.dumps(payload, allow_nan=False)
+
+
 def run(payload):
     request = json.loads(payload)
     if request.get("action") == "preview":
-        return json.dumps({"preview": preview_data(request)}, allow_nan=False)
+        return _serialize({"preview": preview_data(request)})
     options = {"has_header": request.get("header", False)}
     uncertainty_mode = request.get("uncertainties", "none")
     if uncertainty_mode not in ("none", "y", "xy"):
@@ -36,7 +49,7 @@ def run(payload):
     else:
         data = parse_table(request["text"], **options, uncertainties=uncertainty_mode)
     if request.get("action") == "suggest":
-        return json.dumps(
+        return _serialize(
             {
                 "x": data.x.tolist(),
                 "y": data.y.tolist(),
@@ -49,7 +62,6 @@ def run(payload):
                     groups=request.get("validation_groups"),
                 ),
             },
-            allow_nan=False,
         )
     outcomes = []
     for name in request.get("models", []):
@@ -104,7 +116,7 @@ def run(payload):
         except (ValueError, FloatingPointError) as error:
             item["error"] = str(error)
         outcomes.append(item)
-    return json.dumps(
+    return _serialize(
         {
             "x": data.x.tolist(),
             "y": data.y.tolist(),
@@ -112,5 +124,4 @@ def run(payload):
             "sigma_x": None if data.sigma_x is None else data.sigma_x.tolist(),
             "sigma_y": None if data.sigma_y is None else data.sigma_y.tolist(),
         },
-        allow_nan=False,
     )

@@ -175,7 +175,42 @@ a * exp(b*x) + c</textarea>
             >
               Data
             </button>
+            <button
+              role="tab"
+              id="tab-session"
+              data-tab="session"
+              aria-controls="view-session"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Session
+            </button>
           </nav>
+          <section
+            id="view-session"
+            role="tabpanel"
+            aria-labelledby="tab-session"
+            class="panel"
+            hidden
+          >
+            <h2>Save and reopen analysis</h2>
+            <p class="hint">
+              Session files include raw observations, uncertainties, formulas,
+              initial values, bounds, fixed parameters, validation settings,
+              axis labels, results and software versions. Files remain local.
+            </p>
+            <div class="inputs session-controls toolbar">
+              <button id="save-session">Save session</button
+              ><label class="upload"
+                >Open session<input
+                  id="load-session"
+                  type="file"
+                  accept=".json,application/json" /></label
+              ><button id="recompute-session">Recompute fits</button>
+            </div>
+            <p id="session-status" class="hint" role="status"></p>
+            <pre id="session-provenance"></pre>
+          </section>
           <section
             id="view-data"
             role="tabpanel"

@@ -1,0 +1,267 @@
+const models = new Set([
+  "linear",
+  "polynomial",
+  "exponential",
+  "logarithmic",
+  "power",
+  "gaussian",
+  "custom",
+]);
+function check(condition, message) {
+  if (!condition) throw new Error("Invalid session: " + message);
+}
+function finiteTree(value, depth = 0) {
+  check(depth < 40, "structure too deep");
+  if (typeof value === "number")
+    check(Number.isFinite(value), "non-finite number");
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      check(
+        !["__proto__", "prototype", "constructor"].includes(key),
+        "reserved property",
+      );
+      finiteTree(item, depth + 1);
+    }
+  }
+}
+function array(value, length) {
+  check(
+    Array.isArray(value) &&
+      value.length === length &&
+      value.every((n) => typeof n === "number" && Number.isFinite(n)),
+    "invalid numeric array",
+  );
+}
+export function validateSession(value) {
+  check(
+    value && value.format === "curfew-session" && value.schema_version === 1,
+    "unsupported format or version",
+  );
+  finiteTree(value);
+  const s = value.settings,
+    r = s?.request;
+  check(
+    r && typeof r.text === "string" && r.text.length <= 5_000_000,
+    "missing or oversized dataset",
+  );
+  check(
+    ["csv", "table"].includes(r.format) && typeof r.header === "boolean",
+    "invalid data format",
+  );
+  check(
+    ["none", "y", "xy"].includes(r.uncertainties),
+    "invalid uncertainty mode",
+  );
+  check(
+    Array.isArray(r.models) &&
+      r.models.length <= 7 &&
+      r.models.every((name) => models.has(name)),
+    "unknown model",
+  );
+  check(
+    Number.isInteger(r.degree) && r.degree >= 1 && r.degree <= 6,
+    "polynomial degree",
+  );
+  for (const key of [
+    "x_column",
+    "y_column",
+    "sigma_x_column",
+    "sigma_y_column",
+  ])
+    check(
+      typeof r[key] === "string" || (Number.isInteger(r[key]) && r[key] >= 0),
+      "column selector",
+    );
+  check(
+    ["interleaved", "blocked", "forward", "grouped"].includes(r.validation),
+    "validation strategy",
+  );
+  check(
+    Array.isArray(r.validation_groups) &&
+      r.validation_groups.every((v) => typeof v === "string"),
+    "group labels",
+  );
+  check(
+    r.custom &&
+      typeof r.custom.expression === "string" &&
+      r.custom.expression.length <= 1000 &&
+      Array.isArray(r.custom.parameters) &&
+      Array.isArray(r.custom.initial),
+    "custom function",
+  );
+  check(
+    r.custom.parameters.every((v) => typeof v === "string") &&
+      r.custom.initial.every(
+        (v) => typeof v === "string" || typeof v === "number",
+      ),
+    "custom parameters",
+  );
+  check(
+    r.model_options &&
+      typeof r.model_options === "object" &&
+      !Array.isArray(r.model_options),
+    "model options",
+  );
+  for (const [name, options] of Object.entries(r.model_options)) {
+    check(
+      models.has(name) && options && typeof options === "object",
+      "model settings",
+    );
+    check(
+      Number.isInteger(options.starts) &&
+        options.starts >= 1 &&
+        options.starts <= 8,
+      "starting points",
+    );
+    for (const key of ["initial", "fixed", "bounds"]) {
+      if (options[key] === undefined) continue;
+      check(
+        options[key] &&
+          typeof options[key] === "object" &&
+          !Array.isArray(options[key]),
+        "parameter settings",
+      );
+      for (const [parameter, entry] of Object.entries(options[key])) {
+        check(/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(parameter), "parameter name");
+        if (key === "bounds")
+          check(
+            Array.isArray(entry) &&
+              entry.length === 2 &&
+              entry.every((v) => v === null || typeof v === "number"),
+            "parameter bounds",
+          );
+        else check(typeof entry === "number", "parameter value");
+      }
+    }
+  }
+  for (const key of ["x_label", "y_label", "x_unit", "y_unit"])
+    check(typeof s[key] === "string" && s[key].length <= 100, "axis metadata");
+  check(
+    ["none", "confidence", "prediction"].includes(s.band_mode),
+    "curve band",
+  );
+  const data = value.results;
+  if (data) {
+    check(Array.isArray(data.x) && data.x.length > 0, "saved observations");
+    const n = data.x.length;
+    array(data.x, n);
+    array(data.y, n);
+    for (const key of ["sigma_x", "sigma_y"])
+      if (data[key] !== null) {
+        array(data[key], n);
+        check(
+          data[key].every((v) => v > 0),
+          "nonpositive uncertainty",
+        );
+      }
+    check(
+      Array.isArray(data.results) && data.results.length <= 7,
+      "saved fits",
+    );
+    for (const fit of data.results) {
+      check(models.has(fit.name), "saved model");
+      if (fit.error) {
+        check(typeof fit.error === "string", "fit error");
+        continue;
+      }
+      check(
+        typeof fit.equation === "string" &&
+          typeof fit.method === "string" &&
+          fit.parameters &&
+          Object.values(fit.parameters).every((v) => typeof v === "number"),
+        "saved parameters",
+      );
+      check(
+        fit.chi2 >= 0 &&
+          Number.isInteger(fit.dof) &&
+          fit.dof > 0 &&
+          fit.reduced_chi2 >= 0,
+        "saved objective",
+      );
+      for (const key of [
+        "fitted",
+        "residuals",
+        "adjusted_x",
+        "adjusted_fitted",
+      ])
+        array(fit[key], n);
+      check(Array.isArray(fit.curve_x) && fit.curve_x.length <= 5000, "curve");
+      array(fit.curve_y, fit.curve_x.length);
+      array(fit.curve_x, fit.curve_x.length);
+      check(
+        fit.metrics &&
+          ["SSR", "RMSE", "MAE", "R²"].every(
+            (key) =>
+              fit.metrics[key] === null || typeof fit.metrics[key] === "number",
+          ),
+        "metrics",
+      );
+      check(
+        Array.isArray(fit.warnings) &&
+          fit.warnings.every((v) => typeof v === "string"),
+        "warnings",
+      );
+      check(
+        fit.diagnostics && Array.isArray(fit.diagnostics.vertical),
+        "diagnostics",
+      );
+      for (const key of [
+        "vertical",
+        "normalized",
+        "x_correction",
+        "y_correction",
+      ])
+        if (fit.diagnostics[key] !== null) array(fit.diagnostics[key], n);
+      check(
+        fit.inference &&
+          fit.inference.standard_errors &&
+          Array.isArray(fit.inference.warnings),
+        "inference",
+      );
+      if (fit.inference.bands)
+        for (const values of Object.values(fit.inference.bands))
+          if (values !== null) array(values, fit.curve_x.length);
+    }
+  }
+  return value;
+}
+export async function fingerprint(settings) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(settings)),
+  );
+  return [...new Uint8Array(digest)]
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+}
+export async function createSession(settings, results, build = {}) {
+  const value = {
+    format: "curfew-session",
+    schema_version: 1,
+    created_at: new Date().toISOString(),
+    settings,
+    results,
+    provenance: { ...build, runtime: results?.versions || null },
+    settings_sha256: await fingerprint(settings),
+  };
+  return validateSession(value);
+}
+export async function readSession(text) {
+  check(text.length <= 20_000_000, "file too large");
+  const value = validateSession(JSON.parse(text));
+  check(
+    value.settings_sha256 === (await fingerprint(value.settings)),
+    "settings checksum mismatch",
+  );
+  return value;
+}
+export function downloadSession(value) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
+  );
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "curfew-session.json";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
