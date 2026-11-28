@@ -87,6 +87,21 @@ a * exp(b*x) + c</textarea>
               max="6"
               value="2"
           /></label>
+          <details>
+            <summary>Additional candidates</summary>
+            <label
+              >Copy model family<select id="instance-template">
+                <option value="linear">Linear</option>
+                <option value="polynomial">Polynomial</option>
+                <option value="exponential">Exponential</option>
+                <option value="logarithmic">Logarithmic</option>
+                <option value="power">Power law</option>
+                <option value="gaussian">Gaussian</option>
+                <option value="custom">Custom</option>
+              </select></label
+            ><button id="add-instance" type="button">Add candidate</button>
+            <div id="instances-list"></div>
+          </details>
           <details id="advanced-fit">
             <summary>Advanced fit settings</summary>
             <label

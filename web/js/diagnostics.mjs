@@ -7,8 +7,8 @@ export function setDiagnostics(data) {
   for (const result of data?.results || []) {
     if (result.error) continue;
     const option = document.createElement("option");
-    option.value = result.name;
-    option.textContent = result.name;
+    option.value = result.id || result.name;
+    option.textContent = result.label || result.name;
     selector.append(option);
   }
   document.getElementById("diagnostic-mode").value = data?.sigma_x
@@ -26,7 +26,9 @@ export function drawDiagnostics() {
   }
   if (document.getElementById("view-diagnostics").hidden) return;
   const result = current.results.find(
-    (item) => item.name === document.getElementById("diagnostic-model").value,
+    (item) =>
+      (item.id || item.name) ===
+      document.getElementById("diagnostic-model").value,
   );
   if (!result) return;
   const mode = document.getElementById("diagnostic-mode").value;

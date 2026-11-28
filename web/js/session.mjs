@@ -96,6 +96,34 @@ export function validateSession(value) {
       ),
     "custom parameters",
   );
+  const instances = r.instances || [];
+  check(Array.isArray(instances) && instances.length <= 20, "model instances");
+  const ids = new Set(r.models);
+  for (const item of instances) {
+    check(
+      item &&
+        /^candidate-[A-Za-z0-9-]{1,80}$/.test(item.id) &&
+        !ids.has(item.id) &&
+        models.has(item.name) &&
+        typeof item.enabled === "boolean" &&
+        typeof item.label === "string" &&
+        item.label.length <= 80,
+      "model instance",
+    );
+    ids.add(item.id);
+    check(
+      Number.isInteger(item.degree) && item.degree >= 1 && item.degree <= 6,
+      "instance degree",
+    );
+    if (item.name === "custom")
+      check(
+        item.custom &&
+          typeof item.custom.expression === "string" &&
+          Array.isArray(item.custom.parameters) &&
+          Array.isArray(item.custom.initial),
+        "instance function",
+      );
+  }
   check(
     r.model_options &&
       typeof r.model_options === "object" &&
@@ -104,7 +132,9 @@ export function validateSession(value) {
   );
   for (const [name, options] of Object.entries(r.model_options)) {
     check(
-      models.has(name) && options && typeof options === "object",
+      (models.has(name) || ids.has(name)) &&
+        options &&
+        typeof options === "object",
       "model settings",
     );
     check(
@@ -155,7 +185,7 @@ export function validateSession(value) {
         );
       }
     check(
-      Array.isArray(data.results) && data.results.length <= 7,
+      Array.isArray(data.results) && data.results.length <= 27,
       "saved fits",
     );
     if (data.suggestions) {

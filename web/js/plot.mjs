@@ -42,7 +42,7 @@ export function draw(x, y, curves = [], uncertainties = {}) {
         line: { width: 0 },
         mode: "lines",
         fill: "tonexty",
-        fillcolor: color(c.label) + "22",
+        fillcolor: color(c.family || c.label) + "22",
         name: c.label + " " + bandMode + " band",
         showlegend: false,
         hoverinfo: "skip",
@@ -83,9 +83,13 @@ export function draw(x, y, curves = [], uncertainties = {}) {
       ...curves.map((c) => ({
         x: c.x,
         y: c.y,
-        name: c.label,
+        name: c.label.replaceAll("<", "&lt;").replaceAll(">", "&gt;"),
         mode: "lines",
-        line: { color: color(c.label), width: 2.5 },
+        line: {
+          color: color(c.family || c.label),
+          width: 2.5,
+          dash: c.id && c.id !== c.family ? "dash" : "solid",
+        },
       })),
     ],
     {

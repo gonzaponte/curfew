@@ -1,3 +1,4 @@
+let instanceProvider = () => [];
 let settings = {};
 const names = {
   linear: ["slope", "intercept"],
@@ -22,7 +23,17 @@ export function pruneOptions(option, parameters) {
   return result;
 }
 export function modelOptions() {
-  return structuredClone(settings);
+  const allowed = new Set([
+    ...Object.keys(names),
+    "polynomial",
+    "custom",
+    ...instanceProvider().map((item) => item.id),
+  ]);
+  return structuredClone(
+    Object.fromEntries(
+      Object.entries(settings).filter(([key]) => allowed.has(key)),
+    ),
+  );
 }
 export function restoreOptions(value) {
   settings = structuredClone(value || {});
@@ -30,19 +41,27 @@ export function restoreOptions(value) {
 }
 export function renderConfiguration() {
   const model = document.getElementById("config-model").value;
+  const instance = instanceProvider().find((item) => item.id === model);
+  const family = instance?.name || model;
   const parameters =
-    model === "polynomial"
+    family === "polynomial"
       ? Array.from(
-          { length: Number(document.getElementById("degree").value) + 1 },
+          {
+            length:
+              Number(
+                instance?.degree ?? document.getElementById("degree").value,
+              ) + 1,
+          },
           (_, i) => `c${i}`,
         )
-      : model === "custom"
-        ? document
+      : family === "custom"
+        ? instance?.custom?.parameters ||
+          document
             .getElementById("custom-parameters")
             .value.split(",")
             .map((x) => x.trim())
             .filter(Boolean)
-        : names[model];
+        : names[family];
   const root = document.getElementById("parameter-controls");
   root.replaceChildren();
   const table = document.createElement("table");
@@ -60,7 +79,7 @@ export function renderConfiguration() {
   }
   table.append(head);
   const option = (settings[model] = pruneOptions(
-    settings[model] || {},
+    settings[model] || instance?.options || {},
     parameters,
   ));
   for (const name of parameters) {
@@ -94,7 +113,26 @@ export function renderConfiguration() {
   root.append(table);
   document.getElementById("config-starts").value = option.starts || 1;
 }
-export function setupConfiguration() {
+export function setupConfiguration(provider = () => []) {
+  instanceProvider = provider;
+  document.addEventListener("instances-changed", () => {
+    const select = document.getElementById("config-model"),
+      selected = select.value;
+    select
+      .querySelectorAll("[data-instance]")
+      .forEach((option) => option.remove());
+    for (const [index, item] of instanceProvider().entries()) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.dataset.instance = "true";
+      option.textContent = item.label || `${item.name} variant ${index + 1}`;
+      select.append(option);
+    }
+    select.value = [...select.options].some((o) => o.value === selected)
+      ? selected
+      : "linear";
+    renderConfiguration();
+  });
   document.getElementById("config-model").onchange = renderConfiguration;
   const update = () => {
     const model = document.getElementById("config-model").value;

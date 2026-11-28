@@ -1,6 +1,7 @@
 """JSON boundary for worker messages; numerical work stays in Python."""
 
 import json
+import re
 import sys
 
 import numpy as np
@@ -13,6 +14,7 @@ from .diagnostics import residual_diagnostics
 from .fitting import fit
 from .inference import parameter_inference
 from .metrics import metrics
+from .models import get_model
 from .preview import preview_data
 from .suggestions import suggest_models
 
@@ -25,6 +27,82 @@ def _serialize(payload):
         "scipy": scipy.__version__,
     }
     return json.dumps(payload, allow_nan=False)
+
+
+def candidates(request):
+    """Expand legacy family selections and independently configured instances."""
+    entries = [
+        {
+            "id": name,
+            "name": name,
+            "degree": request.get("degree", 2),
+            "custom": request.get("custom", {}),
+            "label": name,
+        }
+        for name in request.get("models", [])
+    ]
+    instances = request.get("instances", [])
+    if not isinstance(instances, list) or len(instances) > 20:
+        raise ValueError("At most 20 additional model instances are supported.")
+    seen = {entry["id"] for entry in entries}
+    for index, item in enumerate(instances):
+        if not isinstance(item, dict):
+            raise ValueError("Invalid model instance.")
+        identifier = item.get("id")
+        if (
+            not isinstance(identifier, str)
+            or not re.fullmatch(r"candidate-[A-Za-z0-9-]{1,80}", identifier)
+            or identifier in seen
+        ):
+            raise ValueError("Model instance IDs must be unique candidate IDs.")
+        seen.add(identifier)
+        if item.get("name") not in (
+            "linear",
+            "polynomial",
+            "exponential",
+            "logarithmic",
+            "power",
+            "gaussian",
+            "custom",
+        ):
+            raise ValueError("Unknown instance family.")
+        if not isinstance(item.get("label", ""), str) or len(item.get("label", "")) > 80:
+            raise ValueError("Model labels must be at most 80 characters.")
+        if item.get("enabled", True):
+            entries.append(
+                item
+                | {"label": item.get("label", "").strip() or f"{item['name']} variant {index + 1}"}
+            )
+    return entries
+
+
+def fit_candidate(data, specification, request):
+    name = specification["name"]
+    model = name
+    initial = None
+    if name == "custom":
+        custom = specification.get("custom", request.get("custom", {}))
+        if not isinstance(custom, dict):
+            raise ValueError("Provide a custom function specification.")
+        model = create_custom_model(custom.get("expression"), custom.get("parameters"))
+        initial = custom.get("initial")
+    settings = request.get("model_options", {}).get(
+        specification["id"], specification.get("options", {})
+    )
+    if not isinstance(settings, dict):
+        raise ValueError("Model options must be an object.")
+    degree = specification.get("degree", 2)
+    if name == "polynomial":
+        model = get_model(name, degree)
+    return fit(
+        data,
+        model,
+        degree=degree,
+        initial=settings.get("initial", initial),
+        bounds=settings.get("bounds"),
+        fixed=settings.get("fixed"),
+        starts=settings.get("starts", 1),
+    )
 
 
 def run(payload):
@@ -64,33 +142,11 @@ def run(payload):
             },
         )
     outcomes = []
-    for name in request.get("models", []):
-        item = {"name": name}
+    for specification in candidates(request):
+        name = specification["name"]
+        item = {"name": name, "id": specification["id"], "label": specification.get("label", name)}
         try:
-            model = name
-            initial = None
-            if name == "custom":
-                specification = request.get("custom", {})
-                if not isinstance(specification, dict):
-                    raise ValueError(
-                        "Provide a custom expression, parameter names and initial values."
-                    )
-                model = create_custom_model(
-                    specification.get("expression"), specification.get("parameters")
-                )
-                initial = specification.get("initial")
-            settings = request.get("model_options", {}).get(name, {})
-            if not isinstance(settings, dict):
-                raise ValueError("Model options must be an object.")
-            result = fit(
-                data,
-                model,
-                degree=request.get("degree", 2),
-                initial=settings.get("initial", initial),
-                bounds=settings.get("bounds"),
-                fixed=settings.get("fixed"),
-                starts=settings.get("starts", 1),
-            )
+            result = fit_candidate(data, specification, request)
             grid = np.linspace(float(np.min(data.x)), float(np.max(data.x)), 300)
             item.update(
                 equation=result.model.equation,

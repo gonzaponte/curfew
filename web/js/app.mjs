@@ -1,3 +1,8 @@
+import {
+  setupInstances,
+  getInstances,
+  restoreInstances,
+} from "./instances.mjs";
 import { createSession, readSession, downloadSession } from "./session.mjs";
 import {
   clearPreview,
@@ -74,6 +79,7 @@ function requestSnapshot(action = "fit") {
   );
   return {
     action,
+    instances: getInstances(),
     model_options: modelOptions(),
     validation: $("validation").value,
     validation_groups: $("validation-groups")
@@ -113,7 +119,11 @@ function run(action = "fit") {
     status($("configuration-error").textContent, true);
     return;
   }
-  if (action === "fit" && !models.length) {
+  if (
+    action === "fit" &&
+    !models.length &&
+    !getInstances().some((item) => item.enabled)
+  ) {
     status("Select at least one model.", true);
     return;
   }
@@ -144,7 +154,9 @@ async function displayResult(result) {
       .map((r) => ({
         x: r.curve_x,
         y: r.curve_y,
-        label: r.name,
+        label: r.label || r.name,
+        id: r.id,
+        family: r.name,
         inference: r.inference,
       })),
     { sigma_x: result.sigma_x, sigma_y: result.sigma_y },
@@ -318,7 +330,9 @@ $("band-mode").onchange = () => {
         .map((r) => ({
           x: r.curve_x,
           y: r.curve_y,
-          label: r.name,
+          label: r.label || r.name,
+          id: r.id,
+          family: r.name,
           inference: r.inference,
         })),
       { sigma_x: latestResult.sigma_x, sigma_y: latestResult.sigma_y },
@@ -391,6 +405,7 @@ $("load-session").onchange = async (event) => {
       ["band-mode", "band_mode"],
     ])
       $(id).value = s[key];
+    restoreInstances(r.instances || []);
     restoreOptions(r.model_options);
     updateUncertainties();
     $("custom-fields").hidden = !$("custom-enabled").checked;
@@ -414,7 +429,21 @@ $("recompute-session").onclick = () => {
   activateTab("fit");
   run();
 };
-setupConfiguration();
+setupConfiguration(getInstances);
+setupInstances((name) => ({
+  degree: Number($("degree").value),
+  custom: {
+    expression: $("custom-expression").value,
+    parameters: $("custom-parameters")
+      .value.split(",")
+      .map((v) => v.trim()),
+    initial: $("custom-initial")
+      .value.split(",")
+      .map((v) => v.trim()),
+  },
+  options: modelOptions()[name] || { starts: 1 },
+}));
+document.addEventListener("instances-changed", () => invalidate());
 setupTabs();
 $("diagnostic-model").onchange = drawDiagnostics;
 $("diagnostic-mode").onchange = drawDiagnostics;

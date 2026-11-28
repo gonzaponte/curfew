@@ -69,7 +69,8 @@ export function render(data) {
   for (const result of data.results) {
     const row = element("tr");
     row.dataset.model = result.name;
-    row.append(element("td", result.name));
+    row.dataset.instance = result.id || result.name;
+    row.append(element("td", result.label || result.name));
     for (const value of [result.chi2, result.reduced_chi2])
       row.append(element("td", result.error ? "Failed" : number(value)));
     for (const metric of ["SSR", "RMSE", "MAE", "R²"])
@@ -79,7 +80,8 @@ export function render(data) {
     body.append(row);
     const card = element("article", undefined, "result");
     card.dataset.model = result.name;
-    card.append(element("h3", result.name));
+    card.dataset.instance = result.id || result.name;
+    card.append(element("h3", result.label || result.name));
     if (result.error) {
       card.append(element("p", result.error, "warning"));
       root.append(card);
@@ -106,7 +108,7 @@ export function render(data) {
         "Parameters CSV",
         () =>
           download(
-            `${result.name}-parameters.csv`,
+            `${result.id || result.name}-parameters.csv`,
             parameterCSV(result.parameters),
             "text/csv",
           ),
@@ -115,10 +117,12 @@ export function render(data) {
         "Results JSON",
         () =>
           download(
-            `${result.name}-results.json`,
+            `${result.id || result.name}-results.json`,
             JSON.stringify(
               {
                 model: result.name,
+                id: result.id,
+                label: result.label,
                 equation: result.equation,
                 parameters: result.parameters,
                 fixed: result.fixed,
@@ -144,7 +148,7 @@ export function render(data) {
         "Fitted values CSV",
         () =>
           download(
-            `${result.name}-fitted.csv`,
+            `${result.id || result.name}-fitted.csv`,
             fittedCSV(data, result),
             "text/csv",
           ),
