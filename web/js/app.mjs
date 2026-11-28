@@ -80,6 +80,10 @@ function run(action = "fit") {
   worker.postMessage({
     action,
     model_options: modelOptions(),
+    validation: $("validation").value,
+    validation_groups: $("validation-groups")
+      .value.split(",")
+      .map((value) => value.trim()),
     text: $("data").value,
     format: $("format").value,
     header: $("header").checked,
@@ -237,6 +241,8 @@ $("band-mode").onchange = () => {
       { sigma_x: latestResult.sigma_x, sigma_y: latestResult.sigma_y },
     );
 };
+$("validation").onchange = () =>
+  ($("validation-groups-label").hidden = $("validation").value !== "grouped");
 setupConfiguration();
 setupTabs();
 $("diagnostic-model").onchange = drawDiagnostics;

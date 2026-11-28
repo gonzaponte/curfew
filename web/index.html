@@ -174,6 +174,28 @@ a * exp(b*x) + c</textarea>
             </p>
             <p id="configuration-error" class="warning" role="status"></p>
           </details>
+          <details>
+            <summary>Suggestion validation</summary>
+            <label
+              >Validation strategy<select id="validation">
+                <option value="interleaved">Interleaved X groups</option>
+                <option value="blocked">Contiguous X blocks</option>
+                <option value="forward">Forward in X / time</option>
+                <option value="grouped">Experimental groups</option>
+              </select></label
+            >
+            <label id="validation-groups-label" hidden
+              >Group labels, in observation order<textarea
+                id="validation-groups"
+                rows="3"
+                placeholder="batch A, batch A, batch B, …"
+              ></textarea>
+            </label>
+            <p class="hint">
+              Forward validation trains only on earlier X. Experimental groups
+              stay together. Group labels are comma-separated.
+            </p>
+          </details>
           <button class="primary" id="fit" disabled>Preparing Python…</button
           ><button id="suggest" disabled>Suggest models</button
           ><button id="cancel" hidden>Cancel</button>

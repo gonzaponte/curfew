@@ -5,7 +5,7 @@ import pytest
 
 from curfew.bridge import run
 from curfew.data import Dataset
-from curfew.models import MODEL_NAMES, get_model
+from curfew.models import get_model
 from curfew.suggestions import _loss, suggest_models
 
 
@@ -23,7 +23,8 @@ def test_known_families(name, parameters):
     y = get_model(name).evaluate(x, parameters)
     result = suggest_models(Dataset(x, y))
     assert result["items"][0]["name"] == name
-    assert len(result["items"]) == min(5, len(MODEL_NAMES) - len(result["skipped"]))
+    assert 1 <= len(result["items"]) <= 5
+    assert all(item["score"] < result["baseline_score"] * 0.9 for item in result["items"])
     assert all(np.isfinite(item["score"]) for item in result["items"])
 
 
@@ -105,3 +106,19 @@ def test_bridge_suggestions_ignore_manual_custom_and_preserve_uncertainties():
     assert result["suggestions"]["items"][0]["name"] == "linear"
     assert result["sigma_y"] == [0.1] * 12
     assert result["results"] == []
+
+
+def test_validation_boundaries_and_group_integrity():
+    from curfew.suggestions import validation_folds
+
+    data = Dataset(range(24), np.arange(24) ** 2)
+    for train, test in validation_folds(data, "forward"):
+        assert np.max(data.x[train]) < np.min(data.x[test])
+    groups = ["batch" + str(index // 4) for index in range(24)]
+    for train, test in validation_folds(data, "grouped", groups):
+        assert set(np.array(groups)[train]).isdisjoint(np.array(groups)[test])
+    result = suggest_models(data, validation="blocked")
+    assert result["items"][0]["name"] == "polynomial"
+    assert len(result["items"][0]["fold_scores"]) == 3
+    with pytest.raises(ValueError):
+        suggest_models(data, validation="grouped", groups=["one"] * 24)

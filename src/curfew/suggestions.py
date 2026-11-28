@@ -4,8 +4,10 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.sparse import eye, vstack
 
+from .custom import create_custom_model
 from .data import Dataset
 from .fitting import FitError, fit
+from .inference import parameter_inference
 from .models import MODEL_NAMES, get_model
 
 
@@ -53,7 +55,32 @@ def _loss(model, parameters, data):
         return float(np.sum(optimum.fun**2))
 
 
-def suggest_models(data: Dataset):
+def validation_folds(data, strategy="interleaved", groups=None):
+    _, ids = np.unique(data.x, return_inverse=True)
+    if strategy == "grouped":
+        if (
+            not isinstance(groups, (list, tuple))
+            or len(groups) != len(data.x)
+            or not all(isinstance(value, str) and value.strip() for value in groups)
+        ):
+            raise ValueError("Provide one nonempty group label per observation.")
+        _, ids = np.unique(groups, return_inverse=True)
+        if len(np.unique(ids)) < 3:
+            raise ValueError("Grouped validation needs at least three groups.")
+    if strategy in ("interleaved", "grouped"):
+        return [(ids % 3 != fold, ids % 3 == fold) for fold in range(3)]
+    if strategy not in ("blocked", "forward"):
+        raise ValueError("Validation must be interleaved, blocked, forward or grouped.")
+    blocks = np.array_split(np.unique(ids), 4 if strategy == "forward" else 3)
+    if strategy == "blocked":
+        return [(~np.isin(ids, block), np.isin(ids, block)) for block in blocks]
+    return [
+        (np.isin(ids, np.concatenate(blocks[:index])), np.isin(ids, blocks[index]))
+        for index in range(1, 4)
+    ]
+
+
+def suggest_models(data: Dataset, *, validation="interleaved", groups=None):
     """Return up to five built-in families; never mutate data or choose a winner.
 
     Test the six built-in families, using degree two for the polynomial. Hold out
@@ -62,7 +89,7 @@ def suggest_models(data: Dataset):
     is a screening aid within the observed X range, not evidence of causation or
     a guarantee of extrapolation or independent-test performance.
     """
-    unique, groups = np.unique(data.x, return_inverse=True)
+    unique = np.unique(data.x)
     if len(data.x) < 9 or len(unique) < 6:
         raise ValueError(
             "Suggestions need at least 9 observations and 6 distinct X values. You can still fit models manually."
@@ -79,13 +106,25 @@ def suggest_models(data: Dataset):
         "skipped": [],
         "score_label": score_label,
         "folds": 3,
-        "note": "Advisory only. Three-fold screening within the observed X range; scores are not model probabilities or extrapolation guarantees. Simpler models are preferred when scores differ by at most 1%.",
+        "note": "Advisory only. Weak candidates are withheld; fold variation is descriptive, not a confidence interval. Three-fold screening within the observed X range; scores are not model probabilities or extrapolation guarantees. Simpler models are preferred when scores differ by at most 1%.",
     }
     if np.ptp(data.y) == 0:
         response["note"] = (
             "Y is constant. Try a constant custom function, c, rather than inferring a curve family."
         )
         return response
+    folds = validation_folds(data, validation, groups)
+    response["validation"] = validation
+    tested = sum(int(np.sum(test)) for _, test in folds)
+    constant = create_custom_model("c", ["c"])
+    baseline_loss = 0.0
+    for training, test in folds:
+        train = _subset(data, training)
+        weights = np.ones(len(train.y)) if train.sigma_y is None else 1 / train.sigma_y**2
+        mean = float(np.average(train.y, weights=weights))
+        baseline_loss += _loss(constant, [mean], _subset(data, test))
+    baseline_score = baseline_loss / tested
+    response["baseline_score"] = baseline_score
     candidates = []
     for name in MODEL_NAMES:
         try:
@@ -94,17 +133,22 @@ def suggest_models(data: Dataset):
             model = get_model(name, degree=2)
             loss = 0.0
             notes = []
-            for fold in range(3):
-                held_out = groups % 3 == fold
-                trained = fit(_subset(data, ~held_out), name, degree=2, max_evaluations=2000)
+            fold_scores = []
+            for training, held_out in folds:
+                trained = fit(_subset(data, training), name, degree=2, max_evaluations=2000)
                 notes.extend(trained.warnings)
-                loss += _loss(model, trained.parameters, _subset(data, held_out))
+                fold_loss = _loss(model, trained.parameters, _subset(data, held_out))
+                loss += fold_loss
+                fold_scores.append(fold_loss / int(np.sum(held_out)))
             full = fit(data, name, degree=2, max_evaluations=2000)
             model.evaluate(
                 np.linspace(float(np.min(data.x)), float(np.max(data.x)), 300), full.parameters
             )
             notes.extend(full.warnings)
-            score = loss / len(data.x)
+            inference = parameter_inference(data, full)
+            if not inference["identifiable"]:
+                raise FitError("Parameters are poorly identified on the full dataset.")
+            score = loss / tested
             if not np.isfinite(score):
                 raise FitError("Held-out score is non-finite.")
             candidates.append(
@@ -114,6 +158,8 @@ def suggest_models(data: Dataset):
                     "equation": model.equation,
                     "parameter_count": len(model.parameters),
                     "score": score,
+                    "fold_scores": fold_scores,
+                    "score_spread": float(np.std(fold_scores, ddof=1)),
                     "warnings": list(dict.fromkeys(notes)),
                 }
             )
@@ -121,6 +167,21 @@ def suggest_models(data: Dataset):
             response["skipped"].append({"name": name, "reason": str(error)})
     scale = np.max(np.abs(data.y if data.sigma_y is None else data.y / data.sigma_y))
     numerical_floor = float((100 * np.finfo(float).eps * scale) ** 2)
+    if candidates:
+        best = min(item["score"] for item in candidates)
+        threshold = best + 0.25 * max(baseline_score - best, 0) + numerical_floor
+        eligible = []
+        for item in candidates:
+            if item["score"] >= baseline_score * 0.9 or item["score"] > threshold:
+                response["skipped"].append(
+                    {
+                        "name": item["name"],
+                        "reason": "Held-out performance is weak relative to the constant baseline or leading candidates.",
+                    }
+                )
+            else:
+                eligible.append(item)
+        candidates = eligible
     while candidates and len(response["items"]) < 5:
         best = min(item["score"] for item in candidates)
         near = [item for item in candidates if item["score"] <= best * 1.01 + numerical_floor]
@@ -129,6 +190,6 @@ def suggest_models(data: Dataset):
         candidates.remove(chosen)
     if not response["items"]:
         response["note"] = (
-            "No candidates completed cross-validation. Review the skipped-model explanations or fit a model manually."
+            "No candidates passed the screening criteria. Review skipped models or fit manually; more informative data may be needed."
         )
     return response

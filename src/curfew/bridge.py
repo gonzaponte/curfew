@@ -40,7 +40,11 @@ def run(payload):
                 "sigma_x": None if data.sigma_x is None else data.sigma_x.tolist(),
                 "sigma_y": None if data.sigma_y is None else data.sigma_y.tolist(),
                 "results": [],
-                "suggestions": suggest_models(data),
+                "suggestions": suggest_models(
+                    data,
+                    validation=request.get("validation", "interleaved"),
+                    groups=request.get("validation_groups"),
+                ),
             },
             allow_nan=False,
         )

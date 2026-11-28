@@ -8,6 +8,14 @@ export function renderSuggestions(suggestions, apply) {
   const root = document.getElementById("suggestions");
   root.replaceChildren();
   root.append(node("p", suggestions.note, "hint"));
+  if (suggestions.baseline_score !== undefined)
+    root.append(
+      node(
+        "p",
+        `Validation: ${suggestions.validation} · constant baseline: ${suggestions.baseline_score.toPrecision(6)}`,
+        "hint",
+      ),
+    );
   if (suggestions.items.length) {
     root.append(
       node("p", `${suggestions.score_label} · lower is better`, "hint"),
@@ -24,7 +32,7 @@ export function renderSuggestions(suggestions, apply) {
         ),
         node(
           "span",
-          `${item.score.toPrecision(6)} · ${item.parameter_count} parameters`,
+          `${item.score.toPrecision(6)} ± ${item.score_spread.toPrecision(3)} fold SD · ${item.parameter_count} parameters`,
         ),
         node("code", item.equation),
       );
