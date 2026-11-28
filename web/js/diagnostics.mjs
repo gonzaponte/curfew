@@ -104,6 +104,7 @@ export function drawDiagnostics() {
       root.append(details);
     }
   }
+  const correlated = !!d.correlated;
   let traces = [],
     label = "Y − fitted Y";
   if (mode === "joint") {
@@ -112,7 +113,7 @@ export function drawDiagnostics() {
       traces.push({
         x: current.x,
         y: d.x_correction,
-        name: "(adjusted X − X) / σx",
+        name: correlated ? "Whitened X correction" : "(adjusted X − X) / σx",
         mode: "markers",
         marker: { color: "#67d5ee" },
       });
@@ -120,7 +121,7 @@ export function drawDiagnostics() {
       traces.push({
         x: current.x,
         y: d.y_correction,
-        name: "(f(adjusted X) − Y) / σy",
+        name: correlated ? "Whitened Y correction" : "(f(adjusted X) − Y) / σy",
         mode: "markers",
         marker: { color: "#f4bb72" },
       });
@@ -138,11 +139,13 @@ export function drawDiagnostics() {
         },
       ];
   }
-  document.getElementById("diagnostic-note").textContent = traces.length
-    ? mode === "joint"
-      ? "For X/Y fits, the sum of squares of both correction components equals minimized χ²."
-      : "Vertical residuals are evaluated at observed X. For X/Y fits these are not the minimized joint residuals."
-    : "This diagnostic needs measurement uncertainties.";
+  document.getElementById("diagnostic-note").textContent = correlated
+    ? "Cholesky-whitened components mix observations in input order. Their joint sum of squares equals generalized χ² for ordinary least squares."
+    : traces.length
+      ? mode === "joint"
+        ? "For X/Y fits, the sum of squares of both correction components equals minimized χ²."
+        : "Vertical residuals are evaluated at observed X. For X/Y fits these are not the minimized joint residuals."
+      : "This diagnostic needs measurement uncertainties.";
   Plotly.react(
     plot,
     traces,

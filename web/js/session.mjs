@@ -96,6 +96,13 @@ export function validateSession(value) {
       ),
     "custom parameters",
   );
+  if (r.covariance)
+    check(
+      typeof r.covariance.enabled === "boolean" &&
+        typeof r.covariance.x === "string" &&
+        typeof r.covariance.y === "string",
+      "covariance inputs",
+    );
   const instances = r.instances || [];
   check(Array.isArray(instances) && instances.length <= 20, "model instances");
   const ids = new Set(r.models);
@@ -195,6 +202,14 @@ export function validateSession(value) {
       Array.isArray(data.results) && data.results.length <= 27,
       "saved fits",
     );
+    for (const key of ["cov_x", "cov_y"])
+      if (data[key] != null) {
+        check(
+          Array.isArray(data[key]) && data[key].length === n,
+          "covariance dimensions",
+        );
+        for (const row of data[key]) array(row, n);
+      }
     if (data.suggestions) {
       const suggestion = data.suggestions;
       check(

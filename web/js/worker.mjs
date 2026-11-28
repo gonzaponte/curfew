@@ -17,6 +17,7 @@ try {
       "diagnostics",
       "inference",
       "advanced",
+      "noise",
       "preview",
       "suggestions",
     ].map(async (name) => {

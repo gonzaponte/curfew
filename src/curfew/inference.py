@@ -1,7 +1,11 @@
 """Local linearized parameter inference and pointwise curve bands."""
 
 import numpy as np
+from scipy.linalg import solve_triangular
 from scipy.stats import norm, t
+
+from .noise import covariance as noise_covariance
+from .noise import whitener
 
 
 def derivative(function, values):
@@ -112,15 +116,16 @@ def parameter_inference(data, result, grid=None):
         x = result.adjusted_x
         jacobian, slope = model_derivatives(result.model, x, result.parameters)
         if data.sigma_y is None:
-            variance = np.full(len(x), result.chi2 / result.dof)
-            scale = 1.0
             weighted = jacobian[:, free]
+        elif data.sigma_x is None:
+            weighted = whitener(data, "y")(jacobian[:, free])
         else:
-            variance = data.sigma_y**2
-            if data.sigma_x is not None:
-                variance = variance + (slope * data.sigma_x) ** 2
-            weighted = jacobian[:, free] / np.sqrt(variance)[:, None]
-            scale = 1.0
+            effective = noise_covariance(data, "y") + np.outer(slope, slope) * noise_covariance(
+                data, "x"
+            )
+            weighted = solve_triangular(
+                np.linalg.cholesky(effective), jacobian[:, free], lower=True
+            )
         covariance = np.zeros((len(names), len(names)))
         condition = 1.0
         if free:

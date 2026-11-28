@@ -9,6 +9,7 @@ from scipy.sparse import lil_matrix
 
 from .data import Dataset
 from .models import Model, get_model
+from .noise import whitener
 
 
 class FitError(ValueError):
@@ -73,13 +74,15 @@ def _fit_once(
         raise FitError("Insufficient distinct X values for this model.")
     if np.ptp(x) == 0:
         raise FitError("X must vary to estimate a curve.")
+    wy = whitener(data, "y")
+    wx = whitener(data, "x")
     notes = []
     adjusted_x = x.copy()
     method = "Unweighted (unit σy)" if data.sigma_y is None else "Y-weighted least squares"
     try:
         if data.sigma_x is not None:
             seed = _fit_once(
-                Dataset(x, y, sigma_y=data.sigma_y),
+                Dataset(x, y, sigma_y=data.sigma_y, cov_y=data.cov_y),
                 model,
                 degree=degree,
                 initial=initial,
@@ -95,7 +98,7 @@ def _fit_once(
                 delta = vector[count:]
                 adjusted = x + data.sigma_x * delta
                 return np.concatenate(
-                    [delta, (model.evaluate(adjusted, vector[:count]) - y) / data.sigma_y]
+                    [wx(data.sigma_x * delta), wy(model.evaluate(adjusted, vector[:count]) - y)]
                 )
 
             lower, upper = np.full(count + n, -np.inf), np.full(count + n, np.inf)
@@ -115,7 +118,9 @@ def _fit_once(
                 loss=loss,
                 f_scale=f_scale,
                 bounds=(lower, upper),
-                jac_sparsity=sparsity.tocsr(),
+                jac_sparsity=None
+                if data.cov_x is not None or data.cov_y is not None
+                else sparsity.tocsr(),
                 x_scale="jac",
                 max_nfev=max_evaluations,
                 ftol=1e-10,
@@ -139,8 +144,8 @@ def _fit_once(
                 design = np.polynomial.polynomial.polyvander(x, degree)
             target = y
             if data.sigma_y is not None:
-                design = design / data.sigma_y[:, None]
-                target = y / data.sigma_y
+                design = wy(design)
+                target = wy(y)
             column_scale = np.linalg.norm(design, axis=0)
             if np.any(column_scale == 0) or not np.all(np.isfinite(column_scale)):
                 raise FitError("A design column has zero or non-finite scale.")
@@ -169,10 +174,7 @@ def _fit_once(
                 lower, upper = parameter_bounds
             if loss != "linear":
                 optimum = least_squares(
-                    lambda p: (
-                        (model.evaluate(x, p) - y)
-                        / (data.sigma_y if data.sigma_y is not None else 1)
-                    ),
+                    lambda p: wy(model.evaluate(x, p) - y),
                     guess,
                     bounds=(lower, upper),
                     loss=loss,
@@ -193,7 +195,7 @@ def _fit_once(
                         p0=guess,
                         method="trf",
                         x_scale="jac",
-                        sigma=data.sigma_y,
+                        sigma=data.cov_y if data.cov_y is not None else data.sigma_y,
                         absolute_sigma=data.sigma_y is not None,
                         bounds=(lower, upper),
                         maxfev=max_evaluations,
@@ -202,10 +204,10 @@ def _fit_once(
         fitted = model.evaluate(x, parameters)
         adjusted_fitted = model.evaluate(adjusted_x, parameters)
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            weighted_y = (y - adjusted_fitted) / (data.sigma_y if data.sigma_y is not None else 1)
+            weighted_y = wy(y - adjusted_fitted)
             chi2 = float(np.sum(weighted_y**2))
             if data.sigma_x is not None:
-                chi2 += float(np.sum(((adjusted_x - x) / data.sigma_x) ** 2))
+                chi2 += float(np.sum(wx(adjusted_x - x) ** 2))
         if not np.isfinite(chi2):
             raise FitError("Chi-square is non-finite; rescale the data.")
     except (ValueError, RuntimeError, FloatingPointError, np.linalg.LinAlgError) as error:
@@ -225,8 +227,10 @@ def _fit_once(
 
     components = weighted_y
     if data.sigma_x is not None:
-        components = np.r_[components, (adjusted_x - x) / data.sigma_x]
+        components = np.r_[components, wx(adjusted_x - x)]
     result.objective = loss_objective(components, loss, f_scale)
+    if data.cov_y is not None or data.cov_x is not None:
+        result.method += " · correlated errors"
     result.loss = loss
     result.f_scale = f_scale
     if loss != "linear":

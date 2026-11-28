@@ -323,6 +323,30 @@ a * exp(b*x) + c</textarea>
               <p id="uncertainty-help" class="hint">
                 No uncertainties: unit σy weights. χ² equals SSR.
               </p>
+              <details>
+                <summary>Covariance matrices (advanced)</summary>
+                <label
+                  ><input id="use-covariance" type="checkbox" />Use correlated
+                  measurement errors</label
+                ><label
+                  >Y covariance (JSON matrix)<textarea
+                    id="covariance-y"
+                    rows="4"
+                    placeholder="[[0.04,0.01],[0.01,0.04]]"
+                  ></textarea></label
+                ><label
+                  >X covariance (optional JSON matrix)<textarea
+                    id="covariance-x"
+                    rows="4"
+                  ></textarea>
+                </label>
+                <p class="hint">
+                  Rows and columns follow observation order. Matrices must be
+                  symmetric positive definite. Marginal error columns, if
+                  supplied, must match the diagonal. Up to 500 observations; X/Y
+                  cross-axis covariance is not supported.
+                </p>
+              </details>
               <div class="pair">
                 <label
                   >X label<input

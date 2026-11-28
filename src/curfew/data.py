@@ -38,6 +38,30 @@ def _array(values: ArrayLike, label: str) -> NDArray[np.float64]:
     return array
 
 
+def _covariance(values, size, label):
+    if values is None:
+        return None
+    if size > 500:
+        raise DataValidationError("Dense covariance is limited to 500 observations.")
+    try:
+        raw = np.asarray(values)
+        if raw.dtype.kind in "bc":
+            raise ValueError("Covariance must be real.")
+        matrix = np.array(raw, dtype=float, copy=True)
+        if matrix.shape != (size, size) or not np.all(np.isfinite(matrix)):
+            raise ValueError("Expected a finite square matrix matching observations.")
+        scale = float(np.max(np.abs(matrix)))
+        if not np.allclose(matrix, matrix.T, rtol=1e-10, atol=scale * 1e-12):
+            raise ValueError("Covariance must be symmetric.")
+        np.linalg.cholesky(matrix)
+    except (ValueError, TypeError, np.linalg.LinAlgError) as error:
+        raise DataValidationError(
+            f"{label}: covariance must be real, symmetric positive definite and match the data: {error}"
+        ) from error
+    matrix.setflags(write=False)
+    return matrix
+
+
 @dataclass(frozen=True, eq=False, init=False)
 class Dataset:
     """Independent, read-only float64 arrays in original observation order.
@@ -52,13 +76,26 @@ class Dataset:
     sigma_x: NDArray[np.float64] | None
     sigma_y: NDArray[np.float64] | None
 
-    def __init__(self, x: ArrayLike, y: ArrayLike, *, sigma_x=None, sigma_y=None):
+    cov_x: NDArray[np.float64] | None
+    cov_y: NDArray[np.float64] | None
+
+    def __init__(
+        self, x: ArrayLike, y: ArrayLike, *, sigma_x=None, sigma_y=None, cov_x=None, cov_y=None
+    ):
         x_array = _array(x, "X")
         y_array = _array(y, "Y")
         if x_array.size != y_array.size:
             raise DataValidationError("X and Y must have equal lengths.")
         object.__setattr__(self, "x", x_array)
         object.__setattr__(self, "y", y_array)
+        cov_x = _covariance(cov_x, len(x_array), "X")
+        cov_y = _covariance(cov_y, len(x_array), "Y")
+        if sigma_x is None and cov_x is not None:
+            sigma_x = np.sqrt(np.diag(cov_x))
+        if sigma_y is None and cov_y is not None:
+            sigma_y = np.sqrt(np.diag(cov_y))
+        object.__setattr__(self, "cov_x", cov_x)
+        object.__setattr__(self, "cov_y", cov_y)
         if sigma_x is not None and sigma_y is None:
             raise DataValidationError("X uncertainties require Y uncertainties as well.")
         for name, values in (("sigma_x", sigma_x), ("sigma_y", sigma_y)):
@@ -70,6 +107,11 @@ class Dataset:
                     raise DataValidationError(
                         f"{name} values must be strictly positive standard deviations."
                     )
+            matrix = cov_x if name == "sigma_x" else cov_y
+            if matrix is not None and not np.allclose(
+                array**2, np.diag(matrix), rtol=1e-6, atol=float(np.max(np.diag(matrix))) * 1e-12
+            ):
+                raise DataValidationError(f"{name} must match the covariance diagonal.")
             object.__setattr__(self, name, array)
 
 

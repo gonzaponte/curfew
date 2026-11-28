@@ -151,15 +151,25 @@ def simulated_dataset(data, result, rng):
     x = result.adjusted_x if data.sigma_x is not None else data.x
     y = result.model.evaluate(x, result.parameters)
     if data.sigma_x is not None:
-        x = x + rng.normal(size=len(x)) * data.sigma_x
+        x = x + (
+            np.linalg.cholesky(data.cov_x) @ rng.normal(size=len(x))
+            if data.cov_x is not None
+            else rng.normal(size=len(x)) * data.sigma_x
+        )
     noise = data.sigma_y if data.sigma_y is not None else np.sqrt(result.chi2 / result.dof)
     if data.sigma_y is None and getattr(result, "loss", "linear") != "linear":
         residual = data.y - result.fitted
         noise = 1.482602218505602 * np.median(np.abs(residual - np.median(residual)))
         if noise <= 0:
             raise ValueError("Robust residual scale is zero; supply measurement uncertainties.")
-    y = y + rng.normal(size=len(y)) * noise
-    return Dataset(x, y, sigma_x=data.sigma_x, sigma_y=data.sigma_y)
+    y = y + (
+        np.linalg.cholesky(data.cov_y) @ rng.normal(size=len(y))
+        if data.cov_y is not None
+        else rng.normal(size=len(y)) * noise
+    )
+    return Dataset(
+        x, y, sigma_x=data.sigma_x, sigma_y=data.sigma_y, cov_x=data.cov_x, cov_y=data.cov_y
+    )
 
 
 def bootstrap_parameters(data, result, *, options=None, repetitions=200, seed=0, progress=None):

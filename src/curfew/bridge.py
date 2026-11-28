@@ -10,7 +10,7 @@ import scipy
 from . import __version__
 from .advanced import bootstrap_parameters, profile_parameter
 from .custom import create_custom_model
-from .data import parse_csv, parse_table
+from .data import Dataset, parse_csv, parse_table
 from .diagnostics import residual_diagnostics
 from .fitting import fit
 from .inference import parameter_inference
@@ -129,6 +129,18 @@ def run(payload, progress=None):
         )
     else:
         data = parse_table(request["text"], **options, uncertainties=uncertainty_mode)
+    correlation = request.get("covariance", {})
+    if correlation.get("enabled"):
+        try:
+            cy = json.loads(correlation.get("y", ""))
+            cx = json.loads(correlation["x"]) if correlation.get("x", "").strip() else None
+        except (ValueError, TypeError) as error:
+            raise ValueError(
+                "Provide covariance matrices as JSON arrays; Y covariance is required."
+            ) from error
+        data = Dataset(
+            data.x, data.y, sigma_x=data.sigma_x, sigma_y=data.sigma_y, cov_y=cy, cov_x=cx
+        )
     if request.get("action") in ("profile", "bootstrap"):
         specification = next(
             (item for item in candidates(request) if item["id"] == request.get("target_id")), None
@@ -170,6 +182,8 @@ def run(payload, progress=None):
             {
                 "x": data.x.tolist(),
                 "y": data.y.tolist(),
+                "cov_x": None if data.cov_x is None else data.cov_x.tolist(),
+                "cov_y": None if data.cov_y is None else data.cov_y.tolist(),
                 "sigma_x": None if data.sigma_x is None else data.sigma_x.tolist(),
                 "sigma_y": None if data.sigma_y is None else data.sigma_y.tolist(),
                 "results": [],
@@ -219,6 +233,8 @@ def run(payload, progress=None):
             "x": data.x.tolist(),
             "y": data.y.tolist(),
             "results": outcomes,
+            "cov_x": None if data.cov_x is None else data.cov_x.tolist(),
+            "cov_y": None if data.cov_y is None else data.cov_y.tolist(),
             "sigma_x": None if data.sigma_x is None else data.sigma_x.tolist(),
             "sigma_y": None if data.sigma_y is None else data.sigma_y.tolist(),
         },

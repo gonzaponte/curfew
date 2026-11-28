@@ -66,6 +66,7 @@ function loadSample() {
   $("format").value = "table";
   $("header").checked = true;
   $("uncertainties").value = "none";
+  $("use-covariance").checked = false;
   updateUncertainties();
   $("x-column").value = "0";
   $("y-column").value = "1";
@@ -82,6 +83,11 @@ function requestSnapshot(action = "fit") {
   return {
     action,
     instances: getInstances(),
+    covariance: {
+      enabled: $("use-covariance").checked,
+      x: $("covariance-x").value,
+      y: $("covariance-y").value,
+    },
     target_id: $("diagnostic-model").value,
     profile: {
       parameter: $("profile-parameter").value,
@@ -422,6 +428,9 @@ $("load-session").onchange = async (event) => {
     ])
       $(id).value = String(r[key]);
     $("header").checked = r.header;
+    $("use-covariance").checked = !!r.covariance?.enabled;
+    $("covariance-y").value = r.covariance?.y || "";
+    $("covariance-x").value = r.covariance?.x || "";
     $("validation-groups").value = r.validation_groups.join(", ");
     document
       .querySelectorAll("#models input")

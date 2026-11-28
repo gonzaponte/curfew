@@ -164,6 +164,8 @@ export function render(data) {
                 reduced_chi2: result.reduced_chi2,
                 dof: result.dof,
                 method: result.method,
+                cov_x: data.cov_x,
+                cov_y: data.cov_y,
                 sigma_x: data.sigma_x,
                 sigma_y: data.sigma_y,
                 warnings: result.warnings,

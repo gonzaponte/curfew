@@ -9,6 +9,7 @@ from .data import Dataset
 from .fitting import FitError, fit
 from .inference import parameter_inference
 from .models import MODEL_NAMES, get_model
+from .noise import whitener
 
 
 def _subset(data, mask):
@@ -17,23 +18,26 @@ def _subset(data, mask):
         data.y[mask],
         sigma_x=None if data.sigma_x is None else data.sigma_x[mask],
         sigma_y=None if data.sigma_y is None else data.sigma_y[mask],
+        cov_x=None if data.cov_x is None else data.cov_x[np.ix_(mask, mask)],
+        cov_y=None if data.cov_y is None else data.cov_y[np.ix_(mask, mask)],
     )
 
 
 def _loss(model, parameters, data):
     """Score held-out observations with fitted parameters kept fixed."""
+    wy = whitener(data, "y")
+    wx = whitener(data, "x")
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         if data.sigma_x is None:
             residual = data.y - model.evaluate(data.x, parameters)
-            if data.sigma_y is not None:
-                residual = residual / data.sigma_y
+            residual = wy(residual)
             return float(np.sum(residual**2))
         n = len(data.x)
 
         def residuals(delta):
             return np.r_[
-                delta,
-                (model.evaluate(data.x + data.sigma_x * delta, parameters) - data.y) / data.sigma_y,
+                wx(data.sigma_x * delta),
+                wy(model.evaluate(data.x + data.sigma_x * delta, parameters) - data.y),
             ]
 
         lower = np.full(n, -np.inf)
@@ -44,7 +48,7 @@ def _loss(model, parameters, data):
             residuals,
             np.zeros(n),
             bounds=(lower, np.inf),
-            jac_sparsity=pattern,
+            jac_sparsity=None if data.cov_x is not None or data.cov_y is not None else pattern,
             max_nfev=300,
             ftol=1e-9,
             xtol=1e-9,
@@ -114,14 +118,24 @@ def suggest_models(data: Dataset, *, validation="interleaved", groups=None):
         )
         return response
     folds = validation_folds(data, validation, groups)
+    for training, test in folds:
+        for matrix in [data.cov_x, data.cov_y]:
+            if matrix is not None and np.any(
+                np.abs(matrix[np.ix_(training, test)]) > float(np.max(np.diag(matrix))) * 1e-12
+            ):
+                raise ValueError(
+                    "Cross-fold correlated errors would leak information. Use independent experimental groups with block covariance, or fit manually."
+                )
     response["validation"] = validation
     tested = sum(int(np.sum(test)) for _, test in folds)
     constant = create_custom_model("c", ["c"])
     baseline_loss = 0.0
     for training, test in folds:
         train = _subset(data, training)
-        weights = np.ones(len(train.y)) if train.sigma_y is None else 1 / train.sigma_y**2
-        mean = float(np.average(train.y, weights=weights))
+        whiten = whitener(train, "y")
+        ones = whiten(np.ones(len(train.y)))
+        target = whiten(train.y)
+        mean = float(np.dot(ones, target) / np.dot(ones, ones))
         baseline_loss += _loss(constant, [mean], _subset(data, test))
     baseline_score = baseline_loss / tested
     response["baseline_score"] = baseline_score
