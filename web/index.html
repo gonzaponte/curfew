@@ -186,6 +186,15 @@ a * exp(b*x) + c</textarea>
                 <h2>Observations &amp; fitted curves</h2>
                 <span id="count" class="hint">Example observations</span>
               </div>
+              <label class="band-control"
+                >Curve band<select id="band-mode">
+                  <option value="none">None</option>
+                  <option value="confidence">95% mean confidence</option>
+                  <option value="prediction">
+                    95% prediction (estimated noise)
+                  </option>
+                </select></label
+              >
               <div
                 id="plot"
                 role="img"
@@ -238,6 +247,7 @@ a * exp(b*x) + c</textarea>
             <p id="diagnostic-note" class="hint">
               Run a fit to inspect residuals.
             </p>
+            <div id="inference"></div>
             <div
               id="residual-plot"
               aria-label="Residual diagnostics plot"
