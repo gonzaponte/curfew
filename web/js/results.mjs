@@ -1,0 +1,40 @@
+function element(tag,text,className='') {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;el.className=className;return el;}
+function download(name,content,type) {
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+export function parameterCSV(parameters) {
+  return 'parameter,value\n'+Object.entries(parameters).map(([name,value])=>`${name},${value}`).join('\n')+'\n';
+}
+export function fittedCSV(data,result) {
+  return 'x,y,fitted,residual\n'+data.x.map((x,i)=>`${x},${data.y[i]},${result.fitted[i]},${data.y[i]-result.fitted[i]}`).join('\n')+'\n';
+}
+function number(value) {return value===null?'Undefined':Number(value).toPrecision(6);}
+export function render(data) {
+  const root=document.getElementById('results');root.replaceChildren();
+  const wrap=element('div',undefined,'table-scroll');
+  const summary=element('table');summary.setAttribute('aria-label','Candidate model comparison');
+  const head=element('tr');['Model','SSR','RMSE','MAE','R²'].forEach(label=>{const th=element('th',label);th.scope='col';head.append(th);});
+  const thead=element('thead');thead.append(head);summary.append(thead);
+  const body=element('tbody');
+  for(const result of data.results) {
+    const row=element('tr');row.append(element('td',result.name));
+    for(const metric of ['SSR','RMSE','MAE','R²'])row.append(element('td',result.error?'Failed':number(result.metrics[metric])));
+    body.append(row);
+    const card=element('article',undefined,'result');card.append(element('h3',result.name));
+    if(result.error) {card.append(element('p',result.error,'warning'));root.append(card);continue;}
+    card.append(element('p',result.equation,'equation'));
+    const list=element('dl',undefined,'parameters');
+    for(const [name,value] of Object.entries(result.parameters))list.append(element('dt',name),element('dd',number(value)));
+    card.append(list);
+    result.warnings.forEach(message=>card.append(element('p',message,'warning')));
+    const buttons=element('div',undefined,'exports');
+    const exports=[['Parameters CSV',()=>download(`${result.name}-parameters.csv`,parameterCSV(result.parameters),'text/csv')],
+      ['Results JSON',()=>download(`${result.name}-results.json`,JSON.stringify({model:result.name,equation:result.equation,parameters:result.parameters,metrics:result.metrics,warnings:result.warnings},null,2),'application/json')],
+      ['Fitted values CSV',()=>download(`${result.name}-fitted.csv`,fittedCSV(data,result),'text/csv')]];
+    exports.forEach(([title,action])=>{const button=element('button',title);button.type='button';button.onclick=action;buttons.append(button);});
+    card.append(buttons);root.append(card);
+  }
+  summary.append(body);wrap.append(summary);root.prepend(wrap);
+}

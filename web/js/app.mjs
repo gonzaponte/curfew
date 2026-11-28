@@ -1,4 +1,5 @@
 import {draw} from './plot.mjs';
+import {render} from './results.mjs';
 const $ = id => document.getElementById(id);
 const sample = 'X\tY\n0\t2.10\n0.5\t2.63\n1\t3.36\n1.5\t4.18\n2\t5.52\n2.5\t6.88\n3\t8.98\n3.5\t11.39\n4\t14.82\n4.5\t18.78';
 let worker, ready = false;
@@ -19,7 +20,7 @@ function run() {
   const models=[...document.querySelectorAll('#models input:checked')].map(el=>el.value);
   if (!models.length) {status('Select at least one model.',true);return;}
   if (!$('degree').checkValidity()) {$('degree').reportValidity();return;}
-  busy(true);status('Fitting candidate models locally…');
+  $('results').replaceChildren();busy(true);status('Fitting candidate models locally…');
   worker.postMessage({text:$('data').value,format:$('format').value,header:$('header').checked,x_column:column('x-column'),y_column:column('y-column'),degree:Number($('degree').value),models});
 }
 function start(auto=false) {
@@ -32,7 +33,7 @@ function start(auto=false) {
       try {
         await draw(data.result.x,data.result.y,data.result.results.filter(r=>!r.error).map(r=>({x:r.curve_x,y:r.curve_y,label:r.name})));
         $('count').textContent=`${data.result.x.length} observations`;
-        document.dispatchEvent(new CustomEvent('fit-results',{detail:data.result}));
+        render(data.result);
         status('Fit complete. Review model assumptions and diagnostics.');
       } catch(error) {status(error.message,true);}
     } else {busy(false);status(data.error,true);if(data.type==='fatal'){ready=false;$('fit').disabled=false;$('fit').textContent='Retry loading Python';}}
