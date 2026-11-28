@@ -10,7 +10,9 @@ loads pinned Pyodide 314.0.8 from jsDelivr and its NumPy/SciPy packages, fetches
 our Python files with relative URLs, and installs them into an in-memory
 filesystem. Requests are JSON containing decoded data, header/column settings,
 uncertainty mode/column settings, model names, polynomial degree and an optional
-custom expression specification.
+custom expression specification. An optional `action: "suggest"` request runs
+`suggestions.suggest_models()` and returns advisory candidates with held-out
+scores and skipped-model explanations; it does not change the manual selection.
 `bridge.run()` parses/validates the data,
 fits each requested model independently, computes diagnostics and generates
 300 curve samples. JSON responses contain observations, model equations,

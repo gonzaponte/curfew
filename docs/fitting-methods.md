@@ -97,3 +97,40 @@ makes defensive read-only copies of uncertainty arrays just as it does for X/Y.
 
 References: [SciPy curve_fit](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.curve_fit.html)
 and [least_squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html).
+
+
+## Model suggestions
+
+**Suggest models** screens the built-in linear, quadratic polynomial,
+exponential, logarithmic, power-law and Gaussian models. It does not invent
+custom expressions or search high-degree polynomials. At least 9 observations
+and 6 distinct X values are required; constant Y produces guidance to try a
+constant custom function instead of a curve-family ranking.
+
+Three deterministic folds hold out every third sorted distinct-X group.
+Duplicate X values remain together. Each model is trained on two folds and
+scored on the held-out fold, then checked for successful fitting on all data.
+Scores average squared held-out residuals over observations. With Y errors,
+residuals are normalized by σy; with X/Y errors, fixed fitted model parameters
+are scored using the minimized joint normalized X/Y distance, profiling each
+held-out latent X. Held-out Y is never used to estimate model parameters.
+
+Models must complete every fold and full-data fitting; skipped domains and
+convergence failures are shown. Each fit has a 2000-evaluation limit; held-out
+X/Y profiling has a 300-evaluation limit. Up to three candidates are offered,
+choosing fewer parameters when scores are within 1%, with an additional
+floating-point floor scaled to Y/noise units. Covariance/conditioning warnings
+remain visible. No R² criterion is used and checkboxes do not change until
+**Fit suggested models** is selected. Applying suggestions replaces the manual
+selection and sets polynomial degree to two when applicable. Input changes
+invalidate suggestions. Cancellation restarts the worker as for ordinary fits.
+
+These are screening scores for the observed X range, not probabilities,
+independent-test estimates, global-optimum certificates or evidence of the
+physical mechanism. The folds do not model time dependence, grouped experiments
+or correlated observations. Candidate selection itself uses the validation
+scores, so subsequent generalization claims require independent validation.
+Different noise assumptions can change rankings. Custom functions remain manual.
+
+Reference: [cross-validation and model selection](https://scikit-learn.org/stable/modules/cross_validation.html).
+The implementation uses the existing NumPy/SciPy engine, without scikit-learn.

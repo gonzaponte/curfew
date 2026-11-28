@@ -313,6 +313,65 @@ try {
     await evaluate('document.getElementById("plot").data[0].error_y.visible'),
     false,
   );
+  const selectedBefore = await evaluate(
+    '[...document.querySelectorAll("#models input:checked")].map(el=>el.value).join(",")',
+  );
+  await evaluate('document.getElementById("suggest").click()');
+  await until(
+    'document.getElementById("status").textContent.includes("Suggestions ready")',
+    60,
+  );
+  assert.equal(
+    await evaluate(
+      '[...document.querySelectorAll("#models input:checked")].map(el=>el.value).join(",")',
+    ),
+    selectedBefore,
+  );
+  const suggestedCount = await evaluate(
+    'document.querySelectorAll(".suggestion-list li").length',
+  );
+  assert(suggestedCount >= 1 && suggestedCount <= 3);
+  assert(
+    await evaluate(
+      'document.querySelector("#suggestions").textContent.includes("held-out")',
+    ),
+  );
+  await evaluate('document.getElementById("apply-suggestions").click()');
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    30,
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll(".result").length'),
+    suggestedCount,
+  );
+  await evaluate('document.getElementById("suggest").click()');
+  await until(
+    'document.getElementById("status").textContent.includes("Suggestions ready")',
+    60,
+  );
+  await evaluate(
+    'document.getElementById("data").dispatchEvent(new Event("input",{bubbles:true}))',
+  );
+  assert(await evaluate('document.getElementById("suggestions-panel").hidden'));
+  await evaluate(
+    'document.getElementById("data").value="X Y\\n0 1\\n1 2\\n2 3";document.getElementById("suggest").click()',
+  );
+  await until(
+    'document.getElementById("status").classList.contains("error")',
+    15,
+  );
+  assert.match(
+    await evaluate('document.getElementById("status").textContent'),
+    /9 observations/,
+  );
+  await evaluate(
+    'document.getElementById("sample").click();document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    30,
+  );
   await call("Emulation.setDeviceMetricsOverride", {
     width: 390,
     height: 844,

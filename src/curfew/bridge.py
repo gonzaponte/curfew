@@ -8,6 +8,7 @@ from .custom import create_custom_model
 from .data import parse_csv, parse_table
 from .fitting import fit
 from .metrics import metrics
+from .suggestions import suggest_models
 
 
 def run(payload):
@@ -29,6 +30,18 @@ def run(payload):
         )
     else:
         data = parse_table(request["text"], **options, uncertainties=uncertainty_mode)
+    if request.get("action") == "suggest":
+        return json.dumps(
+            {
+                "x": data.x.tolist(),
+                "y": data.y.tolist(),
+                "sigma_x": None if data.sigma_x is None else data.sigma_x.tolist(),
+                "sigma_y": None if data.sigma_y is None else data.sigma_y.tolist(),
+                "results": [],
+                "suggestions": suggest_models(data),
+            },
+            allow_nan=False,
+        )
     outcomes = []
     for name in request.get("models", []):
         item = {"name": name}

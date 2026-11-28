@@ -479,3 +479,46 @@ a:focus-visible {
   padding-top: 8px;
   margin: 12px 0 20px;
 }
+#suggest {
+  width: 100%;
+  margin-top: 10px;
+}
+.suggestion-list {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.suggestion-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.suggestion-list strong {
+  text-transform: capitalize;
+  color: var(--curve);
+}
+.suggestion-list span {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.suggestion-list code,
+.suggestion-list .warning {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+#suggestions details {
+  margin-top: 18px;
+}
+#suggestions summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+@media (max-width: 600px) {
+  .suggestion-list li {
+    grid-template-columns: 1fr;
+  }
+}

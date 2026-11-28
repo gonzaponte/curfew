@@ -14,6 +14,7 @@ try {
       "fitting",
       "metrics",
       "bridge",
+      "suggestions",
     ].map(async (name) => {
       const response = await fetch(
         new URL(`../python/curfew/${name}.py`, import.meta.url),

@@ -1,5 +1,6 @@
 import { draw } from "./plot.mjs";
 import { render } from "./results.mjs";
+import { renderSuggestions } from "./suggestions.mjs";
 const $ = (id) => document.getElementById(id);
 const sample =
   "X\tY\n0\t2.10\n0.5\t2.63\n1\t3.36\n1.5\t4.18\n2\t5.52\n2.5\t6.88\n3\t8.98\n3.5\t11.39\n4\t14.82\n4.5\t18.78";
@@ -16,11 +17,14 @@ function busy(active) {
     )
     .forEach((el) => (el.disabled = active));
   $("fit").disabled = active || !ready;
+  $("suggest").disabled = active || !ready;
   $("cancel").disabled = false;
   $("cancel").hidden = !active;
 }
 function invalidate() {
   $("results").replaceChildren();
+  $("suggestions-panel").hidden = true;
+  $("suggestions").replaceChildren();
   $("count").textContent = "Run fit to validate observations";
   if (globalThis.Plotly) Plotly.purge("plot");
   status(
@@ -41,22 +45,28 @@ function column(id) {
   const value = $(id).value.trim();
   return /^\d+$/.test(value) ? Number(value) : value;
 }
-function run() {
+function run(action = "fit") {
   const models = [...document.querySelectorAll("#models input:checked")].map(
     (el) => el.value,
   );
-  if (!models.length) {
+  if (action === "fit" && !models.length) {
     status("Select at least one model.", true);
     return;
   }
-  if (!$("degree").checkValidity()) {
+  if (action === "fit" && !$("degree").checkValidity()) {
     $("degree").reportValidity();
     return;
   }
   $("results").replaceChildren();
+  $("suggestions-panel").hidden = true;
   busy(true);
-  status("Fitting candidate models locally…");
+  status(
+    action === "suggest"
+      ? "Evaluating candidate models on held-out data…"
+      : "Fitting candidate models locally…",
+  );
   worker.postMessage({
+    action,
     text: $("data").value,
     format: $("format").value,
     header: $("header").checked,
@@ -83,6 +93,7 @@ function start(auto = false) {
   ready = false;
   $("fit").disabled = true;
   $("fit").textContent = "Preparing Python…";
+  $("suggest").disabled = true;
   worker = new Worker(new URL("./worker.mjs", import.meta.url), {
     type: "module",
   });
@@ -105,8 +116,27 @@ function start(auto = false) {
           { sigma_x: data.result.sigma_x, sigma_y: data.result.sigma_y },
         );
         $("count").textContent = `${data.result.x.length} observations`;
-        render(data.result);
-        status("Fit complete.");
+        if (data.result.suggestions) {
+          $("suggestions-panel").hidden = false;
+          renderSuggestions(data.result.suggestions, (items) => {
+            document
+              .querySelectorAll("#models input")
+              .forEach(
+                (el) =>
+                  (el.checked = items.some((item) => item.name === el.value)),
+              );
+            $("custom-fields").hidden = true;
+            if (items.some((item) => item.name === "polynomial"))
+              $("degree").value = "2";
+            run();
+          });
+          status(
+            "Suggestions ready. Review the scores before choosing models.",
+          );
+        } else {
+          render(data.result);
+          status("Fit complete.");
+        }
       } catch (error) {
         status(error.message, true);
       }
@@ -115,6 +145,7 @@ function start(auto = false) {
       status(data.error, true);
       if (data.type === "fatal") {
         ready = false;
+        $("suggest").disabled = true;
         $("fit").disabled = false;
         $("fit").textContent = "Retry loading Python";
       }
@@ -128,6 +159,7 @@ function start(auto = false) {
     status("Worker failed. Check your network connection and retry.", true);
   };
 }
+$("suggest").onclick = () => run("suggest");
 $("fit").onclick = () => (ready ? run() : start(true));
 $("cancel").onclick = () => {
   worker.terminate();

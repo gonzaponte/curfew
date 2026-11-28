@@ -11,6 +11,7 @@ lint:
     node --check web/js/worker.mjs
     node --check web/js/plot.mjs
     node --check web/js/results.mjs
+    node --check web/js/suggestions.mjs
 
 # Format Python sources.
 format:

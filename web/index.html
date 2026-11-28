@@ -147,7 +147,8 @@ a * exp(b*x) + c</textarea>
               value="2"
           /></label>
           <button class="primary" id="fit" disabled>Preparing Python…</button
-          ><button id="cancel" hidden>Cancel fit</button>
+          ><button id="suggest" disabled>Suggest models</button
+          ><button id="cancel" hidden>Cancel</button>
           <p id="status" role="status" aria-live="polite">
             Loading the scientific runtime. First load may take a minute.
           </p>
@@ -163,6 +164,15 @@ a * exp(b*x) + c</textarea>
               role="img"
               aria-label="Experimental observations and fitted curves"
             ></div>
+          </section>
+          <section
+            class="panel"
+            id="suggestions-panel"
+            hidden
+            aria-labelledby="suggestions-title"
+          >
+            <h2 id="suggestions-title">Suggested models</h2>
+            <div id="suggestions"></div>
           </section>
           <section class="panel" aria-labelledby="results-title">
             <h2 id="results-title">Fit comparison</h2>
