@@ -253,6 +253,66 @@ try {
     }
   }
   assert((await readFile(join(downloads, "curfew-check.png"))).length > 1000);
+  for (const mode of ["y", "xy"]) {
+    const text =
+      mode === "y"
+        ? "X Y sy\n0 1 .2\n1 3.1 .2\n2 5 .2\n3 6.9 .2\n4 9.1 .2"
+        : "X Y sx sy\n0 1 .1 .2\n1 3.1 .1 .2\n2 5 .1 .2\n3 6.9 .1 .2\n4 9.1 .1 .2";
+    await evaluate(
+      `document.getElementById("format").value="table";document.getElementById("uncertainties").value=${JSON.stringify(mode)};document.getElementById("uncertainties").dispatchEvent(new Event("change"));document.getElementById("data").value=${JSON.stringify(text)};document.getElementById("data").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()`,
+    );
+    await until(
+      'document.getElementById("status").textContent.includes("Fit complete")',
+      30,
+    );
+    assert(
+      await evaluate('document.getElementById("plot").data[0].error_y.visible'),
+    );
+    assert.equal(
+      await evaluate('document.getElementById("plot").data[0].error_x.visible'),
+      mode === "xy",
+    );
+    assert.match(
+      await evaluate(
+        'document.querySelector(".result[data-model=linear] p.hint").textContent',
+      ),
+      /χ²/,
+    );
+    assert.equal(
+      await evaluate('document.querySelectorAll(".result .warning").length'),
+      0,
+    );
+    await evaluate(
+      'document.querySelectorAll(".result[data-model=linear] .exports button")[1].click()',
+    );
+    let exported;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      exported = JSON.parse(
+        await readFile(join(downloads, "linear-results.json"), "utf8"),
+      );
+      if (
+        exported.sigma_y?.length === 5 &&
+        !!exported.sigma_x === (mode === "xy")
+      )
+        break;
+      await sleep(100);
+    }
+    assert(exported.chi2 >= 0);
+    assert.equal(exported.sigma_y.length, 5);
+    assert.equal(!!exported.sigma_x, mode === "xy");
+    assert.equal(exported.dof, 3);
+  }
+  await evaluate(
+    'document.getElementById("sample").click();document.getElementById("fit").click()',
+  );
+  await until(
+    'document.getElementById("status").textContent.includes("Fit complete")',
+    20,
+  );
+  assert.equal(
+    await evaluate('document.getElementById("plot").data[0].error_y.visible'),
+    false,
+  );
   await call("Emulation.setDeviceMetricsOverride", {
     width: 390,
     height: 844,

@@ -31,6 +31,8 @@ function loadSample() {
   $("data").value = sample;
   $("format").value = "table";
   $("header").checked = true;
+  $("uncertainties").value = "none";
+  updateUncertainties();
   $("x-column").value = "0";
   $("y-column").value = "1";
   invalidate();
@@ -60,6 +62,9 @@ function run() {
     header: $("header").checked,
     x_column: column("x-column"),
     y_column: column("y-column"),
+    uncertainties: $("uncertainties").value,
+    sigma_x_column: column("sigma-x-column"),
+    sigma_y_column: column("sigma-y-column"),
     degree: Number($("degree").value),
     models,
     custom: {
@@ -97,6 +102,7 @@ function start(auto = false) {
           data.result.results
             .filter((r) => !r.error)
             .map((r) => ({ x: r.curve_x, y: r.curve_y, label: r.name })),
+          { sigma_x: data.result.sigma_x, sigma_y: data.result.sigma_y },
         );
         $("count").textContent = `${data.result.x.length} observations`;
         render(data.result);
@@ -136,6 +142,7 @@ $("upload").onchange = async (event) => {
   try {
     $("data").value = await file.text();
     $("format").value = "csv";
+    updateUncertainties();
     invalidate();
   } catch (error) {
     status(`File could not be read: ${error.message}`, true);
@@ -144,6 +151,21 @@ $("upload").onchange = async (event) => {
 document.querySelector(".inputs").addEventListener("input", (event) => {
   if (event.target.id !== "upload") invalidate();
 });
+function updateUncertainties() {
+  const mode = $("uncertainties").value;
+  $("uncertainty-columns").hidden =
+    mode === "none" || $("format").value !== "csv";
+  $("sigma-x-label").hidden = mode !== "xy";
+  $("uncertainty-help").textContent =
+    mode === "none"
+      ? "No uncertainties: unit σy weights. χ² equals SSR."
+      : `Positive, independent 1σ standard deviations. Table order: ${mode === "xy" ? "X, Y, σx, σy" : "X, Y, σy"}. CSV: choose uncertainty columns.`;
+}
+$("uncertainties").addEventListener("change", () => {
+  $("sigma-y-column").value = $("uncertainties").value === "xy" ? "3" : "2";
+  updateUncertainties();
+});
+$("format").addEventListener("change", updateUncertainties);
 $("custom-enabled").addEventListener("change", () => {
   $("custom-fields").hidden = !$("custom-enabled").checked;
 });

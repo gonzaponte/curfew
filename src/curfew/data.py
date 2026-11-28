@@ -49,13 +49,28 @@ class Dataset:
     x: NDArray[np.float64]
     y: NDArray[np.float64]
 
-    def __init__(self, x: ArrayLike, y: ArrayLike):
+    sigma_x: NDArray[np.float64] | None
+    sigma_y: NDArray[np.float64] | None
+
+    def __init__(self, x: ArrayLike, y: ArrayLike, *, sigma_x=None, sigma_y=None):
         x_array = _array(x, "X")
         y_array = _array(y, "Y")
         if x_array.size != y_array.size:
             raise DataValidationError("X and Y must have equal lengths.")
         object.__setattr__(self, "x", x_array)
         object.__setattr__(self, "y", y_array)
+        if sigma_x is not None and sigma_y is None:
+            raise DataValidationError("X uncertainties require Y uncertainties as well.")
+        for name, values in (("sigma_x", sigma_x), ("sigma_y", sigma_y)):
+            array = None if values is None else _array(values, name)
+            if array is not None:
+                if array.size != x_array.size:
+                    raise DataValidationError(f"{name} must have one value per observation.")
+                if np.any(array <= 0):
+                    raise DataValidationError(
+                        f"{name} values must be strictly positive standard deviations."
+                    )
+            object.__setattr__(self, name, array)
 
 
 def _text(text: str) -> str:
@@ -97,6 +112,8 @@ def _parse(
     has_header: bool,
     x_column: int | str,
     y_column: int | str,
+    sigma_x_column=None,
+    sigma_y_column=None,
 ) -> Dataset:
     rows = iter(rows)
     first = next(rows, None)
@@ -107,37 +124,68 @@ def _parse(
     header = [cell.strip() for cell in first_row] if has_header else None
     x_index = _column(x_column, header, width)
     y_index = _column(y_column, header, width)
-    if x_index == y_index:
-        raise DataValidationError("X and Y must select distinct columns.")
+    uncertainty_indices = {
+        name: _column(selector, header, width)
+        for name, selector in (("sigma_x", sigma_x_column), ("sigma_y", sigma_y_column))
+        if selector is not None
+    }
+    if sigma_x_column is not None and sigma_y_column is None:
+        raise DataValidationError("X uncertainties require Y uncertainties as well.")
+    indices = [x_index, y_index, *uncertainty_indices.values()]
+    if len(set(indices)) != len(indices):
+        raise DataValidationError("X, Y and uncertainties must select distinct columns.")
     observations = rows if has_header else chain([first], rows)
     x, y = [], []
+    uncertainties = {name: [] for name in uncertainty_indices}
     for line, row in observations:
         if len(row) != width:
             raise DataValidationError(f"Line {line}: expected {width} columns, found {len(row)}.")
         x.append(_number(row[x_index], line, x_index, "X"))
         y.append(_number(row[y_index], line, y_index, "Y"))
+        for name, column in uncertainty_indices.items():
+            value = _number(row[column], line, column, name)
+            if value <= 0:
+                raise DataValidationError(
+                    f"Line {line}, column {column + 1} ({name}): uncertainty must be strictly positive."
+                )
+            uncertainties[name].append(value)
     if not x:
         raise DataValidationError("Input contains no observations after the header.")
-    return Dataset(x, y)
+    return Dataset(x, y, **uncertainties)
 
 
-def parse_table(text: str, *, has_header: bool = False) -> Dataset:
-    """Parse two columns of tab- or whitespace-separated observations.
+def parse_table(text: str, *, has_header: bool = False, uncertainties="none") -> Dataset:
+    """Parse X/Y and optional uncertainties from tab- or whitespace-separated data.
+
+    uncertainties="y" expects X,Y,sigma_y; "xy" expects X,Y,sigma_x,sigma_y.
 
     Blank lines are ignored. Tabs preserve empty cells; without tabs, runs of
     whitespace separate columns. Quoting is supported by parse_csv, not here.
     """
+
+    if uncertainties not in ("none", "y", "xy"):
+        raise DataValidationError("Uncertainties must be none, y or xy.")
+    width = {"none": 2, "y": 3, "xy": 4}[uncertainties]
 
     def rows():
         for line, content in enumerate(_text(text).splitlines(), start=1):
             if not content.strip():
                 continue
             row = content.split("\t") if "\t" in content else content.split()
-            if len(row) != 2:
-                raise DataValidationError(f"Line {line}: expected 2 columns, found {len(row)}.")
+            if len(row) != width:
+                raise DataValidationError(
+                    f"Line {line}: expected {width} columns, found {len(row)}."
+                )
             yield line, row
 
-    return _parse(rows(), has_header, 0, 1)
+    return _parse(
+        rows(),
+        has_header,
+        0,
+        1,
+        2 if uncertainties == "xy" else None,
+        width - 1 if uncertainties != "none" else None,
+    )
 
 
 def parse_csv(
@@ -146,6 +194,8 @@ def parse_csv(
     has_header: bool = False,
     x_column: int | str = 0,
     y_column: int | str = 1,
+    sigma_x_column: int | str | None = None,
+    sigma_y_column: int | str | None = None,
 ) -> Dataset:
     """Parse comma-separated text with explicit header and column selection.
 
@@ -172,4 +222,4 @@ def parse_csv(
                 continue
             yield line, row
 
-    return _parse(rows(), has_header, x_column, y_column)
+    return _parse(rows(), has_header, x_column, y_column, sigma_x_column, sigma_y_column)

@@ -22,15 +22,29 @@ export function parameterCSV(parameters) {
   );
 }
 export function fittedCSV(data, result) {
+  const extras = [];
+  if (data.sigma_x) extras.push(["sigma_x", data.sigma_x]);
+  if (data.sigma_y) extras.push(["sigma_y", data.sigma_y]);
+  if (data.sigma_x)
+    extras.push(
+      ["adjusted_x", result.adjusted_x],
+      ["adjusted_fitted", result.adjusted_fitted],
+    );
   return (
-    "x,y,fitted,residual\n" +
-    data.x
-      .map(
-        (x, i) =>
-          `${x},${data.y[i]},${result.fitted[i]},${result.residuals[i]}`,
-      )
-      .join("\n") +
-    "\n"
+    [
+      ["x", "y", "fitted", "residual", ...extras.map(([name]) => name)].join(
+        ",",
+      ),
+      ...data.x.map((x, i) =>
+        [
+          x,
+          data.y[i],
+          result.fitted[i],
+          result.residuals[i],
+          ...extras.map(([, values]) => values[i]),
+        ].join(","),
+      ),
+    ].join("\n") + "\n"
   );
 }
 function number(value) {
@@ -43,7 +57,7 @@ export function render(data) {
   const summary = element("table");
   summary.setAttribute("aria-label", "Candidate model comparison");
   const head = element("tr");
-  ["Model", "SSR", "RMSE", "MAE", "R²"].forEach((label) => {
+  ["Model", "χ²", "χ²/ν", "SSR", "RMSE", "MAE", "R²"].forEach((label) => {
     const th = element("th", label);
     th.scope = "col";
     head.append(th);
@@ -56,6 +70,8 @@ export function render(data) {
     const row = element("tr");
     row.dataset.model = result.name;
     row.append(element("td", result.name));
+    for (const value of [result.chi2, result.reduced_chi2])
+      row.append(element("td", result.error ? "Failed" : number(value)));
     for (const metric of ["SSR", "RMSE", "MAE", "R²"])
       row.append(
         element("td", result.error ? "Failed" : number(result.metrics[metric])),
@@ -70,6 +86,13 @@ export function render(data) {
       continue;
     }
     card.append(element("p", result.equation, "equation"));
+    card.append(
+      element(
+        "p",
+        `${result.method} · χ² = ${number(result.chi2)} · χ²/ν = ${number(result.reduced_chi2)} · ν = ${result.dof}`,
+        "hint",
+      ),
+    );
     const list = element("dl", undefined, "parameters");
     for (const [name, value] of Object.entries(result.parameters))
       list.append(element("dt", name), element("dd", number(value)));
@@ -99,6 +122,12 @@ export function render(data) {
                 equation: result.equation,
                 parameters: result.parameters,
                 metrics: result.metrics,
+                chi2: result.chi2,
+                reduced_chi2: result.reduced_chi2,
+                dof: result.dof,
+                method: result.method,
+                sigma_x: data.sigma_x,
+                sigma_y: data.sigma_y,
                 warnings: result.warnings,
               },
               null,

@@ -1,5 +1,5 @@
 let observer;
-export function draw(x, y, curves = []) {
+export function draw(x, y, curves = [], uncertainties = {}) {
   if (!observer) {
     const plot = document.getElementById("plot");
     observer = new ResizeObserver(() => {
@@ -22,6 +22,22 @@ export function draw(x, y, curves = []) {
         y,
         name: "Observations",
         mode: "markers",
+        error_x: {
+          type: "data",
+          array: uncertainties.sigma_x || [],
+          visible: !!uncertainties.sigma_x,
+          color: "#8d9db4",
+          thickness: 1,
+          width: 3,
+        },
+        error_y: {
+          type: "data",
+          array: uncertainties.sigma_y || [],
+          visible: !!uncertainties.sigma_y,
+          color: "#8d9db4",
+          thickness: 1,
+          width: 3,
+        },
         marker: {
           color: "#e5edf7",
           size: 7,

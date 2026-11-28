@@ -18,14 +18,14 @@ R² = 1 - SSR/sum((observed-mean(observed))^2). R² is undefined (null) for
 constant observations and may be negative. It is not a probability or a reliable
 sole criterion for nonlinear model selection. Adding polynomial terms can improve
 in-sample metrics while worsening predictions. Comparisons preserve user order;
-no winner is automatically chosen. Fits are unweighted, with no uncertainty model.
+no winner is automatically chosen. Fits use unit weights unless measurement uncertainties are supplied.
 
 ## Custom functions
 
 Select **Custom** and enter the right-hand side of `y = f(x)`, for example
 `a * exp(-k*x) + c`. Declare parameters in order (`a, k, c`) and supply one
 finite initial value per parameter (`2, 0.5, 1`). Custom models participate in
-comparison, plotting and CSV/JSON exports with the same unweighted SciPy
+comparison, plotting and CSV/JSON exports with the same uncertainty-aware SciPy
 least-squares fitting and diagnostics as built-in models.
 
 Expressions support `+`, `-`, `*`, `/`, `**`, unary signs and parentheses, plus
@@ -56,3 +56,44 @@ from curfew.fitting import fit
 model = create_custom_model("a * exp(-k*x) + c", ["a", "k", "c"])
 result = fit(dataset, model, initial=[2, 0.5, 1])
 ```
+
+
+## Measurement uncertainties and chi-square
+
+Uncertainties are independent, symmetric 1σ standard deviations; correlations
+and covariance matrices are not supported. Each enabled uncertainty column must
+contain one finite, strictly positive value per observation. X-only uncertainty
+is not supported. No rows are silently removed.
+
+- None: minimize Σ(yᵢ−f(xᵢ))². Report χ² using unit σy; this is SSR, not a
+  statistically calibrated goodness-of-fit statistic without known noise scales.
+- Y only: minimize χ² = Σ[(yᵢ−f(xᵢ))/σyᵢ]². Linear-in-parameter models use a
+  weighted design matrix; nonlinear models use SciPy curve_fit with supplied
+  absolute σy values.
+- Both axes: optimize model parameters and latent X coordinates ξᵢ jointly,
+  minimizing χ² = Σ[((ξᵢ−xᵢ)/σxᵢ)² + ((f(ξᵢ)−yᵢ)/σyᵢ)²]. SciPy least_squares
+  solves this errors-in-variables objective using a sparse Jacobian structure,
+  initialized from the Y-weighted fit. This uses both axes rather than treating
+  X error bars as decoration or using a vertical-residual approximation.
+
+Results show χ², ν = n−p degrees of freedom, and reduced χ² = χ²/ν (all fits
+require n>p). In the joint fit there are 2n residual terms and n+p optimized
+variables. χ² is the converged local minimum, not a guarantee of a global
+optimum. Reduced χ² near one is only meaningful when the model and independent
+Gaussian measurement-error assumptions are justified. Changing the supplied
+uncertainty scales changes χ². Do not compare χ² from different data/noise models
+as if their scales were identical.
+
+SSR, RMSE, MAE and R² remain vertical diagnostics at the original observed X.
+For both-axis fits these differ from the minimized joint objective. Fitted-value
+CSV exports retain σ columns and include adjusted_x and adjusted_fitted for
+joint fits; JSON exports include the weighting method, χ², reduced χ² and ν.
+Logarithmic/power joint fits constrain latent X positive. Gaussian width remains
+positive. Custom-expression domain errors during optimization fail that candidate.
+
+Python: `Dataset(x, y, sigma_y=sy)` or `Dataset(x, y, sigma_x=sx, sigma_y=sy)`.
+CSV parsing accepts `sigma_x_column` and `sigma_y_column` selectors. The Dataset
+makes defensive read-only copies of uncertainty arrays just as it does for X/Y.
+
+References: [SciPy curve_fit](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.curve_fit.html)
+and [least_squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html).

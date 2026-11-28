@@ -21,7 +21,7 @@
     <main>
       <div class="intro">
         <h1>Curve fitting</h1>
-        <p>Unweighted least squares</p>
+        <p>Least-squares fitting</p>
       </div>
       <div class="workspace">
         <section class="panel inputs" aria-labelledby="data-title">
@@ -69,6 +69,23 @@
           </div>
           <p class="hint">
             CSV columns: zero-based index or exact header name.
+          </p>
+          <label for="uncertainties">Measurement uncertainties (1σ)</label>
+          <select id="uncertainties">
+            <option value="none">None</option>
+            <option value="y">Y only</option>
+            <option value="xy">X and Y</option>
+          </select>
+          <div id="uncertainty-columns" hidden>
+            <div class="pair">
+              <label id="sigma-x-label" hidden
+                >σx column<input id="sigma-x-column" value="2"
+              /></label>
+              <label>σy column<input id="sigma-y-column" value="2" /></label>
+            </div>
+          </div>
+          <p id="uncertainty-help" class="hint">
+            No uncertainties: unit σy weights. χ² equals SSR.
           </p>
           <h2>Candidate models</h2>
           <fieldset id="models">

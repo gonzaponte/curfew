@@ -23,6 +23,13 @@ For a custom function, select **Custom**, enter an expression such as
 (`2, 0.5, 1`). Use `**` for powers, `log` for natural logarithms, and `x` as
 the independent variable. See [custom function syntax](docs/fitting-methods.md#custom-functions).
 
+Select **Measurement uncertainties (1σ)** to choose no uncertainties, Y only,
+or X and Y. For pasted tables, use columns `X Y σy` or `X Y σx σy` respectively.
+For CSV files, choose uncertainty columns by index or header name. Standard
+deviations must be finite and strictly positive. The plot displays error bars;
+results show minimized χ², reduced χ² and degrees of freedom. With no supplied
+uncertainties, unit σy is assumed and χ² equals SSR.
+
 No application URL is available yet: this checkout has no Git remote configured.
 See [deployment instructions](docs/development.md#github-pages).
 
@@ -118,7 +125,8 @@ dependency versions are not locked.
 See [architecture](docs/architecture.md), [development and deployment](docs/development.md),
 and [fitting methods and limitations](docs/fitting-methods.md).
 
-Numerical fits are unweighted and local optimization may fail or find a local
+Fits support no uncertainties, Y uncertainties, or both X/Y uncertainties.
+Local optimization may fail or find a local
 minimum. R² alone is not a model-selection criterion. Runtime and plotting
 assets require an initial internet connection. Licensing remains deferred.
 
@@ -161,7 +169,8 @@ observations = Dataset([1, 2], [2.5, 4.1])
 values are preserved. Negative values are allowed. Model-specific domain and
 sample-size requirements are checked by the fitting engine.
 
-`parse_table` accepts exactly two tab- or whitespace-separated columns. Tab
+`parse_table` accepts two columns by default, three with `uncertainties="y"`
+(X,Y,σy), or four with `uncertainties="xy"` (X,Y,σx,σy). Tab
 separators preserve empty cells. `parse_csv` accepts comma-separated records
 with standard CSV quoting, including quoted multiline fields. Additional CSV
 columns may contain arbitrary text, but all records must have the same width.

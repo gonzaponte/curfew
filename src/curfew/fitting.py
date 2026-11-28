@@ -1,10 +1,11 @@
-"""Unweighted least-squares fitting with explicit convergence diagnostics."""
+"""Unweighted and uncertainty-aware least-squares fitting with explicit convergence diagnostics."""
 
 import warnings
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import OptimizeWarning, curve_fit
+from scipy.optimize import OptimizeWarning, curve_fit, least_squares
+from scipy.sparse import lil_matrix
 
 from .data import Dataset
 from .models import Model, get_model
@@ -20,6 +21,12 @@ class FitResult:
     parameters: np.ndarray
     fitted: np.ndarray
     warnings: list[str]
+    chi2: float
+    reduced_chi2: float
+    dof: int
+    method: str
+    adjusted_x: np.ndarray
+    adjusted_fitted: np.ndarray
 
 
 def _initial(model, x, y):
@@ -50,8 +57,53 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
     if np.ptp(x) == 0:
         raise FitError("X must vary to estimate a curve.")
     notes = []
+    adjusted_x = x.copy()
+    method = "Unweighted (unit σy)" if data.sigma_y is None else "Y-weighted least squares"
     try:
-        if name in ("linear", "polynomial", "logarithmic"):
+        if data.sigma_x is not None:
+            seed = fit(
+                Dataset(x, y, sigma_y=data.sigma_y),
+                model,
+                degree=degree,
+                initial=initial,
+                max_evaluations=max_evaluations,
+            )
+            notes.extend(seed.warnings)
+            n = len(x)
+
+            def residuals(vector):
+                delta = vector[count:]
+                adjusted = x + data.sigma_x * delta
+                return np.concatenate(
+                    [delta, (model.evaluate(adjusted, vector[:count]) - y) / data.sigma_y]
+                )
+
+            lower, upper = np.full(count + n, -np.inf), np.full(count + n, np.inf)
+            if name == "gaussian":
+                lower[2] = np.finfo(float).eps
+            if name in ("power", "logarithmic"):
+                lower[count:] = (np.finfo(float).eps - x) / data.sigma_x
+            sparsity = lil_matrix((2 * n, count + n), dtype=int)
+            sparsity[np.arange(n), count + np.arange(n)] = 1
+            sparsity[n:, :count] = 1
+            sparsity[n + np.arange(n), count + np.arange(n)] = 1
+            optimum = least_squares(
+                residuals,
+                np.r_[seed.parameters, np.zeros(n)],
+                bounds=(lower, upper),
+                jac_sparsity=sparsity.tocsr(),
+                x_scale="jac",
+                max_nfev=max_evaluations,
+                ftol=1e-10,
+                xtol=1e-10,
+                gtol=1e-10,
+            )
+            if not optimum.success:
+                raise FitError(f"X/Y fit did not converge: {optimum.message}")
+            parameters = optimum.x[:count]
+            adjusted_x = x + data.sigma_x * optimum.x[count:]
+            method = "X/Y errors-in-variables"
+        elif name in ("linear", "polynomial", "logarithmic"):
             if name == "logarithmic":
                 model.evaluate(x, [1, 0])
                 design = np.column_stack([np.log(x), np.ones_like(x)])
@@ -59,7 +111,11 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
                 design = np.column_stack([x, np.ones_like(x)])
             else:
                 design = np.polynomial.polynomial.polyvander(x, degree)
-            parameters, _, rank, singular = np.linalg.lstsq(design, y, rcond=None)
+            target = y
+            if data.sigma_y is not None:
+                design = design / data.sigma_y[:, None]
+                target = y / data.sigma_y
+            parameters, _, rank, singular = np.linalg.lstsq(design, target, rcond=None)
             if rank != count:
                 raise FitError("Design matrix is rank deficient; rescale X or reduce degree.")
             if singular[0] / singular[-1] > 1e8:
@@ -84,11 +140,32 @@ def fit(data: Dataset, name: str | Model, *, degree=2, initial=None, max_evaluat
                     x,
                     y,
                     p0=guess,
+                    sigma=data.sigma_y,
+                    absolute_sigma=data.sigma_y is not None,
                     bounds=(lower, upper),
                     maxfev=max_evaluations,
                 )
             notes.extend(str(item.message) for item in captured)
         fitted = model.evaluate(x, parameters)
+        adjusted_fitted = model.evaluate(adjusted_x, parameters)
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            weighted_y = (y - adjusted_fitted) / (data.sigma_y if data.sigma_y is not None else 1)
+            chi2 = float(np.sum(weighted_y**2))
+            if data.sigma_x is not None:
+                chi2 += float(np.sum(((adjusted_x - x) / data.sigma_x) ** 2))
+        if not np.isfinite(chi2):
+            raise FitError("Chi-square is non-finite; rescale the data.")
     except (ValueError, RuntimeError, FloatingPointError, np.linalg.LinAlgError) as error:
         raise FitError(f"{name} fit failed: {error}") from error
-    return FitResult(model, parameters, fitted, notes)
+    return FitResult(
+        model,
+        parameters,
+        fitted,
+        notes,
+        chi2,
+        chi2 / (len(x) - count),
+        len(x) - count,
+        method,
+        adjusted_x,
+        adjusted_fitted,
+    )

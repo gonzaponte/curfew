@@ -13,15 +13,22 @@ from .metrics import metrics
 def run(payload):
     request = json.loads(payload)
     options = {"has_header": request.get("header", False)}
+    uncertainty_mode = request.get("uncertainties", "none")
+    if uncertainty_mode not in ("none", "y", "xy"):
+        raise ValueError("Uncertainties must be none, y or xy.")
     if request.get("format") == "csv":
         data = parse_csv(
             request["text"],
             **options,
             x_column=request.get("x_column", 0),
             y_column=request.get("y_column", 1),
+            sigma_x_column=request.get("sigma_x_column", 2) if uncertainty_mode == "xy" else None,
+            sigma_y_column=request.get("sigma_y_column", 3 if uncertainty_mode == "xy" else 2)
+            if uncertainty_mode != "none"
+            else None,
         )
     else:
-        data = parse_table(request["text"], **options)
+        data = parse_table(request["text"], **options, uncertainties=uncertainty_mode)
     outcomes = []
     for name in request.get("models", []):
         item = {"name": name}
@@ -42,6 +49,12 @@ def run(payload):
             grid = np.linspace(float(np.min(data.x)), float(np.max(data.x)), 300)
             item.update(
                 equation=result.model.equation,
+                chi2=result.chi2,
+                reduced_chi2=result.reduced_chi2,
+                dof=result.dof,
+                method=result.method,
+                adjusted_x=result.adjusted_x.tolist(),
+                adjusted_fitted=result.adjusted_fitted.tolist(),
                 parameters=dict(zip(result.model.parameters, result.parameters.tolist())),
                 metrics=metrics(data.y, result.fitted),
                 warnings=result.warnings,
@@ -54,5 +67,12 @@ def run(payload):
             item["error"] = str(error)
         outcomes.append(item)
     return json.dumps(
-        {"x": data.x.tolist(), "y": data.y.tolist(), "results": outcomes}, allow_nan=False
+        {
+            "x": data.x.tolist(),
+            "y": data.y.tolist(),
+            "results": outcomes,
+            "sigma_x": None if data.sigma_x is None else data.sigma_x.tolist(),
+            "sigma_y": None if data.sigma_y is None else data.sigma_y.tolist(),
+        },
+        allow_nan=False,
     )
