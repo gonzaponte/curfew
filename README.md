@@ -31,7 +31,7 @@ results show minimized χ², reduced χ² and degrees of freedom. With no suppli
 uncertainties, unit σy is assumed and χ² equals SSR.
 
 Use **Suggest models** to screen the six built-in families (quadratic for the
-polynomial) and review up to three candidates. Scores use three-fold held-out
+polynomial) and review up to five candidates. Scores use three-fold held-out
 data and the selected uncertainties, with a preference for simpler near-ties.
 At least 9 observations and 6 distinct X values are needed. Select **Fit suggested
 models** to compare them, or keep choosing models manually. Suggestions are

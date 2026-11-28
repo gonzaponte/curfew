@@ -5,7 +5,7 @@ import pytest
 
 from curfew.bridge import run
 from curfew.data import Dataset
-from curfew.models import get_model
+from curfew.models import MODEL_NAMES, get_model
 from curfew.suggestions import _loss, suggest_models
 
 
@@ -23,7 +23,7 @@ def test_known_families(name, parameters):
     y = get_model(name).evaluate(x, parameters)
     result = suggest_models(Dataset(x, y))
     assert result["items"][0]["name"] == name
-    assert len(result["items"]) <= 3
+    assert len(result["items"]) == min(5, len(MODEL_NAMES) - len(result["skipped"]))
     assert all(np.isfinite(item["score"]) for item in result["items"])
 
 

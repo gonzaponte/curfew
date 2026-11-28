@@ -54,7 +54,7 @@ def _loss(model, parameters, data):
 
 
 def suggest_models(data: Dataset):
-    """Return up to three built-in families; never mutate data or choose a winner.
+    """Return up to five built-in families; never mutate data or choose a winner.
 
     Test the six built-in families, using degree two for the polynomial. Hold out
     every third distinct X group so duplicate X observations never cross folds.
@@ -121,7 +121,7 @@ def suggest_models(data: Dataset):
             response["skipped"].append({"name": name, "reason": str(error)})
     scale = np.max(np.abs(data.y if data.sigma_y is None else data.y / data.sigma_y))
     numerical_floor = float((100 * np.finfo(float).eps * scale) ** 2)
-    while candidates and len(response["items"]) < 3:
+    while candidates and len(response["items"]) < 5:
         best = min(item["score"] for item in candidates)
         near = [item for item in candidates if item["score"] <= best * 1.01 + numerical_floor]
         chosen = min(near, key=lambda item: (item["parameter_count"], item["score"], item["name"]))

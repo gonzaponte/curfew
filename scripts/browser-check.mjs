@@ -330,7 +330,7 @@ try {
   const suggestedCount = await evaluate(
     'document.querySelectorAll(".suggestion-list li").length',
   );
-  assert(suggestedCount >= 1 && suggestedCount <= 3);
+  assert(suggestedCount >= 1 && suggestedCount <= 5);
   assert(
     await evaluate(
       'document.querySelector("#suggestions").textContent.includes("held-out")',

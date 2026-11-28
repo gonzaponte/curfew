@@ -117,7 +117,7 @@ held-out latent X. Held-out Y is never used to estimate model parameters.
 
 Models must complete every fold and full-data fitting; skipped domains and
 convergence failures are shown. Each fit has a 2000-evaluation limit; held-out
-X/Y profiling has a 300-evaluation limit. Up to three candidates are offered,
+X/Y profiling has a 300-evaluation limit. Up to five candidates are offered,
 choosing fewer parameters when scores are within 1%, with an additional
 floating-point floor scaled to Y/noise units. Covariance/conditioning warnings
 remain visible. No R² criterion is used and checkboxes do not change until
