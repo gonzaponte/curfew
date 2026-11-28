@@ -16,6 +16,7 @@ try {
       "bridge",
       "diagnostics",
       "inference",
+      "advanced",
       "preview",
       "suggestions",
     ].map(async (name) => {
@@ -39,7 +40,12 @@ try {
 self.onmessage = async ({ data }) => {
   try {
     runtime.globals.set("request_json", JSON.stringify(data));
-    const result = await runtime.runPythonAsync("run(request_json)");
+    runtime.globals.set("report_progress", (done, total, message) =>
+      postMessage({ type: "progress", done, total, message }),
+    );
+    const result = await runtime.runPythonAsync(
+      "run(request_json, report_progress)",
+    );
     postMessage({ type: "result", result: JSON.parse(result) });
   } catch (error) {
     postMessage({

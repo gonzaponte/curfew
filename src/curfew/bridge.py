@@ -8,6 +8,7 @@ import numpy as np
 import scipy
 
 from . import __version__
+from .advanced import bootstrap_parameters, profile_parameter
 from .custom import create_custom_model
 from .data import parse_csv, parse_table
 from .diagnostics import residual_diagnostics
@@ -105,7 +106,7 @@ def fit_candidate(data, specification, request):
     )
 
 
-def run(payload):
+def run(payload, progress=None):
     request = json.loads(payload)
     if request.get("action") == "preview":
         return _serialize({"preview": preview_data(request)})
@@ -126,6 +127,42 @@ def run(payload):
         )
     else:
         data = parse_table(request["text"], **options, uncertainties=uncertainty_mode)
+    if request.get("action") in ("profile", "bootstrap"):
+        specification = next(
+            (item for item in candidates(request) if item["id"] == request.get("target_id")), None
+        )
+        if specification is None:
+            raise ValueError("Select an enabled fitted model for advanced inference.")
+        result = fit_candidate(data, specification, request)
+        settings = request.get("model_options", {}).get(
+            specification["id"], specification.get("options", {})
+        )
+        if request["action"] == "profile":
+            options = request.get("profile", {})
+            analysis = profile_parameter(
+                data,
+                result,
+                options.get("parameter"),
+                options=settings,
+                points=options.get("points", 21),
+                lower=options.get("lower"),
+                upper=options.get("upper"),
+                progress=progress,
+            )
+        else:
+            options = request.get("bootstrap", {})
+            analysis = bootstrap_parameters(
+                data,
+                result,
+                options=settings,
+                repetitions=options.get("repetitions", 200),
+                seed=options.get("seed", 0),
+                progress=progress,
+            )
+        analysis.update(
+            id=specification["id"], label=specification.get("label", specification["name"])
+        )
+        return _serialize({"analysis": analysis})
     if request.get("action") == "suggest":
         return _serialize(
             {

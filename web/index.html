@@ -397,6 +397,59 @@ a * exp(b*x) + c</textarea>
             <p id="diagnostic-note" class="hint">
               Run a fit to inspect residuals.
             </p>
+            <details>
+              <summary>Profile intervals and bootstrap</summary>
+              <div class="analysis-controls">
+                <label
+                  >Free parameter<select id="profile-parameter"></select
+                ></label>
+                <div class="pair">
+                  <label
+                    >Profile lower (optional)<input
+                      id="profile-lower"
+                      type="number"
+                      step="any" /></label
+                  ><label
+                    >Profile upper (optional)<input
+                      id="profile-upper"
+                      type="number"
+                      step="any"
+                  /></label>
+                </div>
+                <label
+                  >Profile grid points<input
+                    id="profile-points"
+                    type="number"
+                    min="5"
+                    max="61"
+                    value="21" /></label
+                ><button id="run-profile">Profile parameter</button>
+                <div class="pair">
+                  <label
+                    >Bootstrap repetitions<input
+                      id="bootstrap-count"
+                      type="number"
+                      min="20"
+                      max="2000"
+                      value="200" /></label
+                  ><label
+                    >Seed<input
+                      id="bootstrap-seed"
+                      type="number"
+                      min="0"
+                      value="0"
+                  /></label>
+                </div>
+                <button id="run-bootstrap">Bootstrap parameters</button>
+                <p class="hint">
+                  Uses the selected Diagnostics model. These jobs refit
+                  repeatedly and can be cancelled. Profile thresholds and
+                  parametric bootstrap intervals rely on noise-model
+                  assumptions.
+                </p>
+              </div>
+            </details>
+            <div id="advanced-output"></div>
             <div id="inference"></div>
             <div
               id="residual-plot"

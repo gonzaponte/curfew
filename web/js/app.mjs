@@ -1,3 +1,4 @@
+import { setupAdvanced, setAdvanced, receiveAnalysis } from "./advanced.mjs";
 import {
   setupInstances,
   getInstances,
@@ -33,7 +34,7 @@ function status(text, error = false) {
 function busy(active) {
   document
     .querySelectorAll(
-      ".inputs input,.inputs select,.inputs textarea,.inputs button",
+      ".inputs input,.inputs select,.inputs textarea,.inputs button,.analysis-controls input,.analysis-controls select,.analysis-controls button",
     )
     .forEach((el) => (el.disabled = active));
   $("fit").disabled = active || !ready;
@@ -45,6 +46,7 @@ function busy(active) {
 function invalidate() {
   latestResult = null;
   setDiagnostics(null);
+  setAdvanced(null);
   $("results").replaceChildren();
   $("suggestions-panel").hidden = true;
   $("suggestions").replaceChildren();
@@ -80,6 +82,23 @@ function requestSnapshot(action = "fit") {
   return {
     action,
     instances: getInstances(),
+    target_id: $("diagnostic-model").value,
+    profile: {
+      parameter: $("profile-parameter").value,
+      points: Number($("profile-points").value),
+      lower:
+        $("profile-lower").value === ""
+          ? null
+          : Number($("profile-lower").value),
+      upper:
+        $("profile-upper").value === ""
+          ? null
+          : Number($("profile-upper").value),
+    },
+    bootstrap: {
+      repetitions: Number($("bootstrap-count").value),
+      seed: Number($("bootstrap-seed").value),
+    },
     model_options: modelOptions(),
     validation: $("validation").value,
     validation_groups: $("validation-groups")
@@ -131,11 +150,14 @@ function run(action = "fit") {
     $("degree").reportValidity();
     return;
   }
-  if (action !== "preview") activateTab("fit");
-  latestResult = null;
-  setDiagnostics(null);
-  $("results").replaceChildren();
-  $("suggestions-panel").hidden = true;
+  if (["fit", "suggest"].includes(action)) activateTab("fit");
+  if (!["profile", "bootstrap"].includes(action)) {
+    latestResult = null;
+    setDiagnostics(null);
+    $("results").replaceChildren();
+    $("suggestions-panel").hidden = true;
+    setAdvanced(null);
+  }
   busy(true);
   status(
     action === "suggest"
@@ -181,6 +203,7 @@ async function displayResult(result) {
   } else {
     render(result);
     setDiagnostics(result);
+    setAdvanced(result);
     status("Fit complete.");
   }
 }
@@ -195,6 +218,10 @@ function start(auto = false) {
     type: "module",
   });
   worker.onmessage = async ({ data }) => {
+    if (data.type === "progress") {
+      status(`${data.message}: ${data.done}/${data.total}`);
+      return;
+    }
     if (data.type === "ready") {
       ready = true;
       $("fit").textContent = "Run fit";
@@ -204,6 +231,11 @@ function start(auto = false) {
     } else if (data.type === "result") {
       busy(false);
       try {
+        if (data.result.analysis) {
+          receiveAnalysis(data.result.analysis);
+          status("Advanced inference complete.");
+          return;
+        }
         if (data.result.preview) {
           renderPreview(data.result.preview, () => {
             invalidate();
@@ -429,6 +461,7 @@ $("recompute-session").onclick = () => {
   activateTab("fit");
   run();
 };
+setupAdvanced(run);
 setupConfiguration(getInstances);
 setupInstances((name) => ({
   degree: Number($("degree").value),
