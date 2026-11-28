@@ -53,6 +53,8 @@
             >
           </fieldset>
           <div id="custom-fields" hidden>
+            <label for="custom-name">Function name (optional)</label>
+            <input id="custom-name" maxlength="80" placeholder="Custom" />
             <label for="custom-expression">Function y = f(x)</label>
             <textarea
               id="custom-expression"
@@ -304,7 +306,7 @@ a * exp(b*x) + c</textarea>
                   CSV columns: zero-based index or exact header name.
                 </p>
               </div>
-              <label for="uncertainties">Measurement uncertainties (1σ)</label>
+              <label for="uncertainties">Uncertainty columns (1σ)</label>
               <select id="uncertainties">
                 <option value="none">None</option>
                 <option value="y">Y only</option>
@@ -343,8 +345,8 @@ a * exp(b*x) + c</textarea>
                 <p class="hint">
                   Rows and columns follow observation order. Matrices must be
                   symmetric positive definite. Marginal error columns, if
-                  supplied, must match the diagonal. Up to 500 observations; X/Y
-                  cross-axis covariance is not supported.
+                  supplied, must match square roots of the diagonal. Up to 500
+                  observations; X/Y cross-axis covariance is not supported.
                 </p>
               </details>
               <div class="pair">

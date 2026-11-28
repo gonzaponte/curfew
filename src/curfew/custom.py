@@ -47,6 +47,7 @@ def _evaluate(node, values):
 @dataclass(frozen=True)
 class CustomModel(Model):
     tree: ast.Expression
+    display_name: str = "custom"
 
     def evaluate(self, x, parameters):
         x = np.asarray(x, dtype=float)
@@ -68,13 +69,16 @@ class CustomModel(Model):
         return result
 
 
-def create_custom_model(expression: str, parameters) -> CustomModel:
+def create_custom_model(expression: str, parameters, *, name=None) -> CustomModel:
     """Create y=f(x, parameters) using arithmetic and named, single-argument functions.
 
     No attribute access, indexing, assignments or general Python execution is
     supported. Parameters must be explicitly named, unique, and used in the
     expression. Use ** for powers and log() for natural logarithms.
     """
+    if name is not None and (not isinstance(name, str) or len(name) > 80):
+        raise ValueError("Custom function names must be text of at most 80 characters.")
+    display_name = (name or "").strip() or "custom"
     if not isinstance(expression, str) or not expression.strip() or len(expression) > 1000:
         raise ValueError("Enter a custom expression of 1–1000 characters.")
     if not isinstance(parameters, (list, tuple)) or not 1 <= len(parameters) <= 12:
@@ -136,4 +140,4 @@ def create_custom_model(expression: str, parameters) -> CustomModel:
     unused = set(parameters) - used
     if unused:
         raise ValueError("Unused custom parameters: " + ", ".join(sorted(unused)))
-    return CustomModel("custom", tuple(parameters), "y = " + expression.strip(), tree)
+    return CustomModel("custom", tuple(parameters), "y = " + expression.strip(), tree, display_name)

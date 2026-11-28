@@ -84,8 +84,9 @@ the report; finite simulation coverage is not a universal calibration guarantee.
 
 Session JSON uses format `curfew-session`, schema version 1. It contains the raw
 input and parsing choices, custom expression/parameter order, model selections,
-initial/bound/fixed options, starts, validation groups, units, band selection,
-saved results and runtime versions. A SHA-256 checksum detects changed settings;
+initial/bound/fixed/loss options, starts, independent candidate instances, optional
+custom names, covariance matrices, validation groups, units, band selection,
+saved results/analyses and runtime versions. A SHA-256 checksum detects changed settings;
 it is not an authenticity signature or a scientific verification of results.
 Files are validated before applying them and stay local. Unsupported versions,
 malformed numeric arrays and unsafe object keys are rejected. Loaded results

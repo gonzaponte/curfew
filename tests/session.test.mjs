@@ -50,3 +50,34 @@ test("malformed or tampered sessions are rejected", async () => {
   options.settings.request.model_options.linear.starts = 100;
   await assert.rejects(readSession(JSON.stringify(options)), /starting points/);
 });
+
+test("optional custom names and analysis controls survive sessions", async () => {
+  const named = structuredClone(settings);
+  named.request.custom.name = "Decay τ";
+  named.request.profile = {
+    parameter: "a",
+    points: 21,
+    lower: null,
+    upper: null,
+  };
+  named.request.bootstrap = { repetitions: 200, seed: 42 };
+  const session = await createSession(named, null);
+  assert.deepEqual(
+    (await readSession(JSON.stringify(session))).settings,
+    named,
+  );
+  named.request.custom.name = "x".repeat(81);
+  await assert.rejects(createSession(named, null), /function name/);
+});
+
+test("malformed archived analyses are rejected before rendering", async () => {
+  const results = {
+    x: [1],
+    y: [2],
+    sigma_x: null,
+    sigma_y: null,
+    results: [],
+    analyses: { linear: { profile: {} } },
+  };
+  await assert.rejects(createSession(settings, results), /analysis model/);
+});

@@ -109,6 +109,7 @@ try {
         const values = {
           data: "X Y\n0 1.1\n1 2.9\n2 5.2\n3 6.8\n4 9.1\n5 10.9",
           "custom-expression": "a*x+b",
+          "custom-name": "Response τ <sample>",
           "custom-parameters": "a,b",
           "custom-initial": "1,0",
           uncertainties: "none",
@@ -131,6 +132,25 @@ try {
       });
       await complete();
       assert.equal(await page.locator(".result").count(), 2);
+      assert.equal(
+        await page.locator('.result[data-model="custom"] h3').textContent(),
+        "Response τ <sample>",
+      );
+      assert.equal(
+        await page.locator("#plot .legendtext").last().textContent(),
+        "Response τ <sample>",
+      );
+      const resultDownload = page.waitForEvent("download");
+      await page
+        .locator('.result[data-model="custom"] .exports button')
+        .nth(1)
+        .click();
+      const namedExport = JSON.parse(
+        await readFile(await (await resultDownload).path(), "utf8"),
+      );
+      assert.equal(namedExport.label, "Response τ <sample>");
+      assert.equal(namedExport.model, "custom");
+      assert.equal(namedExport.equation, "y = a*x+b");
       assert.match(
         await page.locator('.result[data-model="linear"]').textContent(),
         /correlated/,
@@ -176,6 +196,7 @@ try {
       assert(saved.results.analyses.linear.profile);
       assert(saved.results.analyses.linear.bootstrap);
       assert(saved.results.cov_y);
+      assert.equal(saved.settings.request.custom.name, "Response τ <sample>");
       await page.locator("#load-session").setInputFiles({
         name: "session.json",
         mimeType: "application/json",
@@ -185,6 +206,10 @@ try {
         document
           .getElementById("session-status")
           .textContent.includes("Session restored"),
+      );
+      assert.equal(
+        await page.locator("#custom-name").inputValue(),
+        "Response τ <sample>",
       );
       // Robust loss keeps raw chi-square visible and withholds ordinary covariance.
       await page.evaluate(async () => {

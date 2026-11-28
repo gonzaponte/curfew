@@ -5,9 +5,8 @@ being developed for researchers, engineers, scientists, and students.
 
 ## Current status
 
-The first usable version is implemented: paste X/Y data or upload CSV, fit six
-model families or a custom expression, explore curves, compare diagnostics, and export parameters and
-fitted values. All computation runs locally in the browser through Pyodide.
+Paste X/Y data or upload CSV, fit six model families or custom expressions,
+explore curves, compare diagnostics, and export parameters and fitted values. All computation runs locally in the browser through Pyodide.
 
 Run `just serve` inside the Nix development shell, then open
 http://localhost:8000. Load the example, choose candidate models and select
@@ -20,7 +19,9 @@ CSV; use the plot toolbar's camera button for a PNG.
 
 For a custom function, select **Custom**, enter an expression such as
 `a * exp(-k*x) + c`, list the parameters (`a, k, c`) and initial values
-(`2, 0.5, 1`). Use `**` for powers, `log` for natural logarithms, and `x` as
+(`2, 0.5, 1`). Add an optional function name, or leave it blank. Additional
+candidates let you compare several expressions or polynomial degrees with
+independent names and settings. Use `**` for powers, `log` for natural logarithms, and `x` as
 the independent variable. See [custom function syntax](docs/fitting-methods.md#custom-functions).
 
 Select **Measurement uncertainties (1σ)** to choose no uncertainties, Y only,
@@ -34,7 +35,8 @@ The workspace has four tabs:
 
 - **Fit:** curve overlay, optional bands, model comparison and exports.
 - **Diagnostics:** vertical/normalized residuals, X/Y corrections, parameter
-  errors, correlations and starting-point outcomes.
+  errors, correlations, starting-point outcomes, profile intervals and seeded
+  parametric bootstrap.
 - **Data:** raw input, column mapping, uncertainties, axis labels/units and an
   editable preview with invalid cells highlighted. Apply table edits before fitting.
 - **Session:** save/reopen raw data, settings, formulas, bounds, results and
@@ -42,7 +44,10 @@ The workspace has four tabs:
 
 Advanced fit settings are collapsed by default. They provide initial values,
 lower/upper bounds, fixed parameters and up to eight deterministic starting
-points for each model.
+points for each model instance. Huber and soft-L1 losses report their minimized
+cost separately from raw χ²; bootstrap supplies noise-model-dependent intervals.
+The Data tab also accepts positive-definite within-axis covariance matrices
+(up to 500 observations).
 
 **Suggest models** offers up to five candidates that pass held-out screening,
 parameter-identification checks and a constant-baseline comparison. Review fold
@@ -52,8 +57,6 @@ nine observations and six distinct X values are required.
 
 No application URL is available yet: this checkout has no Git remote configured.
 See [deployment instructions](docs/development.md#github-pages).
-
-Screenshot placeholder: workspace preview will be added here.
 
 ## Architecture and technology
 
@@ -141,7 +144,7 @@ python -m build --wheel --no-isolation
 ```
 
 The wheel is written to `dist/`. In a separate Python 3.12+ environment with
-pip available, install it using `python -m pip install dist/curfew-0.2.0-py3-none-any.whl`.
+pip available, install it using `python -m pip install dist/curfew-0.3.0-py3-none-any.whl`.
 This installs the declared scientific dependencies as needed. Outside Nix,
 dependency versions are not locked.
 

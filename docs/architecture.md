@@ -10,7 +10,8 @@ loads pinned Pyodide 314.0.8 from jsDelivr and its NumPy/SciPy packages, fetches
 our Python files with relative URLs, and installs them into an in-memory
 filesystem. Requests are JSON containing decoded data, header/column settings,
 uncertainty mode/column settings, model names, polynomial degree and an optional
-custom expression specification. An optional `action: "suggest"` request runs
+custom expression specification, independent candidate IDs/options, optional
+custom display names, robust loss settings and covariance inputs. An optional `action: "suggest"` request runs
 `suggestions.suggest_models()` and returns advisory candidates with held-out
 scores and skipped-model explanations; it does not change the manual selection.
 `bridge.run()` parses/validates the data,
@@ -67,6 +68,15 @@ Saved results carry Python/NumPy/SciPy/CURFEW versions and build provenance.
 Imported results are historical and may be recomputed; no saved executable code
 is evaluated beyond the normal restricted custom expression interpreter.
 Build provenance comes from Git HEAD, a dirty-worktree flag and pinned runtime/library versions.
+
+`advanced.py` implements conditional parameter profiles and parametric bootstrap
+using the same estimator configuration as the original fit. Analysis requests
+report progress, return serializable samples/curves, and attach to candidate IDs
+in the session. `noise.py` centralizes Cholesky whitening across fitting,
+diagnostics, inference, resampling and validation. `calibration.py` runs seeded
+coverage experiments outside the interactive UI. Custom names are display
+metadata (`CustomModel.display_name`); the internal family key remains `custom`
+so numerical behavior and stable candidate IDs are independent of labels.
 Browser CI uses Nix-pinned Chromium with the real CDN runtime, plus Playwright
 Chromium/Firefox/WebKit against the offline distribution with remote requests
 blocked. `scripts/offline.py` bundles versioned runtime/core files and the

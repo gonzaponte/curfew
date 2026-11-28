@@ -24,7 +24,11 @@ no winner is automatically chosen. Fits use unit weights unless measurement unce
 
 Select **Custom** and enter the right-hand side of `y = f(x)`, for example
 `a * exp(-k*x) + c`. Declare parameters in order (`a, k, c`) and supply one
-finite initial value per parameter (`2, 0.5, 1`). Custom models participate in
+finite initial value per parameter (`2, 0.5, 1`). **Function name (optional)**
+labels the curve, comparison, diagnostics and exports; blank names use `custom`.
+Names are plain text, up to 80 characters. Additional candidates also have
+optional names, independent expressions and settings. IDs distinguish candidates
+even if their display names match. Custom models participate in
 comparison, plotting and CSV/JSON exports with the same uncertainty-aware SciPy
 least-squares fitting and diagnostics as built-in models.
 
@@ -54,15 +58,19 @@ From Python:
 from curfew.custom import create_custom_model
 from curfew.fitting import fit
 
-model = create_custom_model("a * exp(-k*x) + c", ["a", "k", "c"])
+model = create_custom_model("a * exp(-k*x) + c", ["a", "k", "c"], name="Decay")
 result = fit(dataset, model, initial=[2, 0.5, 1])
 ```
+
+The Python display name is `model.display_name`; `model.name` remains the
+internal family key `custom`. Omit `name` or pass an empty string for the default.
 
 
 ## Measurement uncertainties and chi-square
 
-Uncertainties are independent, symmetric 1σ standard deviations; correlations
-and covariance matrices are not supported. Each enabled uncertainty column must
+Uncertainty columns contain symmetric 1σ standard deviations, independent by
+default. The advanced covariance controls accept correlated errors within each
+axis; see below. Each enabled uncertainty column must
 contain one finite, strictly positive value per observation. X-only uncertainty
 is not supported. No rows are silently removed.
 
@@ -73,15 +81,15 @@ is not supported. No rows are silently removed.
   absolute σy values.
 - Both axes: optimize model parameters and latent X coordinates ξᵢ jointly,
   minimizing χ² = Σ[((ξᵢ−xᵢ)/σxᵢ)² + ((f(ξᵢ)−yᵢ)/σyᵢ)²]. SciPy least_squares
-  solves this errors-in-variables objective using a sparse Jacobian structure,
+  solves this errors-in-variables objective using a sparse Jacobian structure for independent errors,
   initialized from the Y-weighted fit. This uses both axes rather than treating
   X error bars as decoration or using a vertical-residual approximation.
 
 Results show χ², ν = n−p degrees of freedom, and reduced χ² = χ²/ν (all fits
 require n>p). In the joint fit there are 2n residual terms and n+p optimized
 variables. χ² is the converged local minimum, not a guarantee of a global
-optimum. Reduced χ² near one is only meaningful when the model and independent
-Gaussian measurement-error assumptions are justified. Changing the supplied
+optimum. Reduced χ² near one is only meaningful when the model and supplied
+Gaussian measurement-error covariance assumptions are justified. Changing the supplied
 uncertainty scales changes χ². Do not compare χ² from different data/noise models
 as if their scales were identical.
 
@@ -116,7 +124,11 @@ X/Y errors, nuisance X coordinates are eliminated locally using the Schur
 complement, giving effective local variance σy²+(df/dx)²σx² in the information
 matrix. This approximation is only for inference: fitting still minimizes the
 full joint objective. Fixed parameters have zero conditional uncertainty and
-are identified as fixed. A Jacobian condition number over 1e8 or an active
+are identified as fixed. Jacobian columns are balanced to unit norm before SVD; covariance is then
+transformed back to the original parameter units. Thus changing seconds to
+nanoseconds does not alone change identification. This does not repair a lack
+of information or remove the need to center badly offset X. A balanced
+Jacobian condition number over 1e8 or an active
 parameter bound suppresses symmetric covariance estimates rather than showing
 misleading errors. Non-identifiability does not invalidate the residual plot.
 
@@ -136,10 +148,13 @@ values use automatic estimates; bounds may be one-sided. Fixed parameters need
 an explicit value, are removed from optimization, and reduce the free parameter
 count used in ν=n−p. Equal lower/upper bounds are rejected; use Fixed instead.
 Gaussian width remains positive. Named options work for custom and built-in
-models and all uncertainty modes. Settings are per model, not per dataset.
+models and all uncertainty modes. Settings are per candidate instance and apply to the current dataset. Additional
+candidates allow several polynomial degrees or distinct custom expressions at
+once, each with its own starts, loss, bounds, fixed values and optional label.
+Up to 20 additional instances can accompany the seven family selections.
 
 Choose one to eight deterministic starting points. Each is independently fitted;
-the converged result with lowest χ² is retained, failed starts remain recorded,
+the converged result with lowest selected objective is retained, failed starts remain recorded,
 and substantially different objectives or similar objectives with different
 parameter solutions produce a warning. Start outcomes include fitted parameter
 vectors. Bound activity checks scale with parameter magnitudes. Start outcomes
@@ -174,7 +189,7 @@ scored. Scores are averaged over all held-out observations, not over unequal
 folds. Fold standard deviation is descriptive, not a confidence interval.
 
 A constant baseline is estimated separately from each training fold, using
-inverse-variance Y weights when supplied. Candidate scores are squared residuals
+generalized least squares when covariance is supplied, or inverse-variance Y weights otherwise. Candidate scores are squared residuals
 (no uncertainty), normalized squared Y residuals (Y only), or normalized joint
 X/Y distances with model parameters fixed (both axes). Held-out Y never estimates
 model parameters. Candidates must converge in every fold and on all data, have
@@ -187,7 +202,8 @@ scores differ by at most 1%, with a numerical floor scaled to Y/noise units.
 Skipped domains, poor identification, weak scores and convergence failures are
 explained. User selection changes only on Fit suggested models. Applying a
 suggested polynomial sets degree two. Suggestions use default model settings;
-manual bounds/fixed settings are applied when fitting the chosen models.
+manual bounds/fixed/loss settings are applied when fitting the chosen models.
+Additional manual instances are disabled when applying the suggested selection.
 Each screening fit has a 2000-evaluation limit and held-out X profiling 300.
 
 Scores are screening aids within the observed X range, not probabilities or
@@ -197,3 +213,83 @@ validation; independent validation is still needed for generalization claims.
 
 Reference: [cross-validation and model selection](https://scikit-learn.org/stable/modules/cross_validation.html).
 No scikit-learn dependency is introduced; NumPy and SciPy provide the engine.
+
+
+## Correlated measurement errors
+
+In Data → Covariance matrices, enable correlated errors and supply an `n × n`
+JSON Y covariance matrix in observation order, optionally an X matrix. Units
+are squared axis units. Matrices must be finite, symmetric positive definite;
+dense input is limited to 500 observations. If standard-deviation columns are
+also supplied they must match the square roots of the covariance diagonals.
+Choose uncertainty columns **None** to derive all marginal errors from the
+matrices; **Y only** can supply diagonal Y errors plus an X covariance. X errors
+still require Y errors. Cross-axis X/Y covariance is not supported.
+
+With `C = L Lᵀ`, residuals are whitened using `L⁻¹`. The Y-only objective is
+`rᵀ Cᵧ⁻¹ r`. Joint fitting minimizes
+`(ξ−X)ᵀ Cₓ⁻¹ (ξ−X) + (f(ξ)−Y)ᵀ Cᵧ⁻¹ (f(ξ)−Y)`.
+Correlated joint fits use dense numerical Jacobians. Local covariance eliminates
+latent X with `Ceff = Cᵧ + D Cₓ D`, where `D = diag(df/dx)` at the fitted ξ.
+Fitting still uses the full joint objective. Plot error bars show marginal
+standard deviations; they do not depict correlations. Whitened diagnostics mix
+observations in input order; their joint squared norm equals generalized χ² for
+ordinary least squares. JSON/session exports retain the full matrices.
+
+Screening rejects nonzero covariance across training/test folds, preventing
+information leakage. Independent experimental blocks may be used with grouped
+validation. Covariance submatrices and generalized scoring are preserved.
+
+```python
+data = Dataset(x, y, cov_y=cy, cov_x=cx)  # cx is optional
+```
+
+## Profile intervals and parametric bootstrap
+
+Diagnostics → Profile and bootstrap keeps repeated inference off the default
+view. Select a candidate and a free parameter; supply a range or use the local
+error to choose it. Profiling fixes that parameter and refits all other free
+parameters and latent X coordinates, preserving bounds/fixed values/starts.
+Known Gaussian noise uses the 95% χ²₁ threshold on Δχ²; estimated common Y noise
+uses ΔSSR/(SSRmin/ν) against F₁,ν. Grid crossings are refined numerically. Open
+endpoints mean the interval did not close within the evaluated range. Better
+minima found during profiling withhold the interval and request a refit.
+Thresholds are regular-model approximations and can be unreliable at boundaries
+or with weak identification. Robust loss profiles are disabled.
+
+Parametric bootstrap generates 20–2000 seeded Gaussian experiments around the
+fitted curve and refits the same estimator. It uses supplied Y covariance/σy,
+or an estimated common noise scale when none was supplied. X/Y simulations
+perturb fitted latent X and its predicted response independently across axes,
+with the supplied within-axis covariance. Unknown-noise robust fits estimate
+the inlier scale by the residual median absolute deviation. Bootstrap preserves
+constraints, polynomial degree, fixed values and the robust loss. It does not
+simulate model-selection uncertainty or an outlier-contamination mechanism.
+
+Results include all parameter samples, failed-refit counts and 95% percentile
+intervals; intervals require at least 20 and 80% successful refits. Fixed
+parameters have degenerate conditional intervals. Very small repeat counts are
+useful for checking a setup, not precise tail estimation. Zero estimated noise
+requires supplied measurement uncertainties. Progress and Cancel remain
+available, and analyses can be exported or saved with the session.
+
+References: [profile confidence intervals](https://lmfit.github.io/lmfit-py/confidence.html),
+[SciPy χ² distribution](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.chi2.html).
+
+## Robust losses
+
+Advanced fit settings offer Huber and soft-L1 losses through SciPy least_squares.
+The scale is positive and expressed in residual units: Y units with no supplied
+errors, or dimensionless whitened units with errors. The reported minimized
+objective is `scale² Σ ρ((r/scale)²)`; ordinary least squares uses `ρ(z)=z`.
+χ² remains the raw sum of squared whitened residuals at the robust optimum,
+not the minimized robust objective or a calibrated robust goodness-of-fit test.
+The comparison adds a separate Loss minimum column only when needed.
+
+Symmetric least-squares covariance, its curve bands and χ²/F profiles are
+withheld for robust estimators. Use the explicitly noise-model-dependent
+parametric bootstrap instead. Robust losses act on Cholesky-whitened components
+with correlated errors and therefore depend on the whitening basis/observation
+order; this is not a rotation-invariant multivariate robust estimator.
+
+Reference: [SciPy robust least squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html).

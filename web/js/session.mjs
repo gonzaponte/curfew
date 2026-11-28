@@ -191,6 +191,11 @@ export function validateSession(value) {
       ),
     "custom parameters",
   );
+  if (r.custom.name != null)
+    check(
+      typeof r.custom.name === "string" && r.custom.name.length <= 80,
+      "custom function name",
+    );
   if (r.covariance)
     check(
       typeof r.covariance.enabled === "boolean" &&
@@ -224,6 +229,11 @@ export function validateSession(value) {
           Array.isArray(item.custom.parameters) &&
           Array.isArray(item.custom.initial),
         "instance function",
+      );
+    if (item.custom?.name != null)
+      check(
+        typeof item.custom.name === "string" && item.custom.name.length <= 80,
+        "instance function name",
       );
   }
   check(

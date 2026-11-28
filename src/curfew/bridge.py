@@ -42,6 +42,12 @@ def candidates(request):
         }
         for name in request.get("models", [])
     ]
+    for entry in entries:
+        if entry["name"] == "custom":
+            label = entry["custom"].get("name") if isinstance(entry["custom"], dict) else None
+            entry["label"] = (
+                label.strip()[:80] if isinstance(label, str) and label.strip() else "custom"
+            )
     instances = request.get("instances", [])
     if not isinstance(instances, list) or len(instances) > 20:
         raise ValueError("At most 20 additional model instances are supported.")
@@ -70,10 +76,15 @@ def candidates(request):
         if not isinstance(item.get("label", ""), str) or len(item.get("label", "")) > 80:
             raise ValueError("Model labels must be at most 80 characters.")
         if item.get("enabled", True):
-            entries.append(
-                item
-                | {"label": item.get("label", "").strip() or f"{item['name']} variant {index + 1}"}
+            custom_name = (
+                item.get("custom", {}).get("name") if isinstance(item.get("custom"), dict) else None
             )
+            fallback = (
+                custom_name.strip()[:80]
+                if item["name"] == "custom" and isinstance(custom_name, str) and custom_name.strip()
+                else f"{item['name']} variant {index + 1}"
+            )
+            entries.append(item | {"label": item.get("label", "").strip() or fallback})
     return entries
 
 
@@ -85,7 +96,9 @@ def fit_candidate(data, specification, request):
         custom = specification.get("custom", request.get("custom", {}))
         if not isinstance(custom, dict):
             raise ValueError("Provide a custom function specification.")
-        model = create_custom_model(custom.get("expression"), custom.get("parameters"))
+        model = create_custom_model(
+            custom.get("expression"), custom.get("parameters"), name=custom.get("name")
+        )
         initial = custom.get("initial")
     settings = request.get("model_options", {}).get(
         specification["id"], specification.get("options", {})

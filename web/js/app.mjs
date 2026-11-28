@@ -121,6 +121,7 @@ function requestSnapshot(action = "fit") {
     degree: Number($("degree").value),
     models,
     custom: {
+      name: $("custom-name").value,
       expression: $("custom-expression").value,
       parameters: $("custom-parameters")
         .value.split(",")
@@ -350,8 +351,9 @@ function updateUncertainties() {
   $("uncertainty-columns").hidden =
     mode === "none" || $("format").value !== "csv";
   $("sigma-x-label").hidden = mode !== "xy";
-  $("uncertainty-help").textContent =
-    mode === "none"
+  $("uncertainty-help").textContent = $("use-covariance").checked
+    ? "Covariance matrices supply absolute measurement errors. Optional σ columns must match their marginal standard deviations."
+    : mode === "none"
       ? "No uncertainties: unit σy weights. χ² equals SSR."
       : `Positive, independent 1σ standard deviations. Table order: ${mode === "xy" ? "X, Y, σx, σy" : "X, Y, σy"}. CSV: choose uncertainty columns.`;
 }
@@ -360,6 +362,7 @@ $("uncertainties").addEventListener("change", () => {
   updateUncertainties();
 });
 $("format").addEventListener("change", updateUncertainties);
+$("use-covariance").addEventListener("change", updateUncertainties);
 $("custom-enabled").addEventListener("change", () => {
   $("custom-fields").hidden = !$("custom-enabled").checked;
 });
@@ -441,6 +444,7 @@ $("load-session").onchange = async (event) => {
       .querySelectorAll("#models input")
       .forEach((el) => (el.checked = r.models.includes(el.value)));
     $("custom-expression").value = r.custom.expression;
+    $("custom-name").value = r.custom.name || "";
     $("custom-parameters").value = r.custom.parameters.join(", ");
     $("custom-initial").value = r.custom.initial.join(", ");
     for (const [id, key] of [
@@ -494,6 +498,7 @@ setupConfiguration(getInstances);
 setupInstances((name) => ({
   degree: Number($("degree").value),
   custom: {
+    name: "",
     expression: $("custom-expression").value,
     parameters: $("custom-parameters")
       .value.split(",")

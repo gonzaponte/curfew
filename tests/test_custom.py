@@ -104,3 +104,20 @@ def test_bridge_custom_comparison_and_invalid_formula():
     result = json.loads(run(json.dumps(request)))
     assert result["results"][0]["error"]
     assert "error" not in result["results"][1]
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [(None, "custom"), ("", "custom"), ("   ", "custom"), ("  Decay τ  ", "Decay τ")],
+)
+def test_optional_custom_names_are_display_metadata(name, expected):
+    model = create_custom_model("a*x", ["a"], name=name)
+    assert model.display_name == expected
+    assert model.name == "custom"
+    np.testing.assert_allclose(model.evaluate([1, 2], [3]), [3, 6])
+
+
+@pytest.mark.parametrize("name", [42, {}, "x" * 81])
+def test_invalid_custom_names_are_rejected(name):
+    with pytest.raises(ValueError, match="names"):
+        create_custom_model("a*x", ["a"], name=name)

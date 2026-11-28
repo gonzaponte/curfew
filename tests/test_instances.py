@@ -51,3 +51,45 @@ def test_duplicate_instance_ids_are_rejected():
     }
     with pytest.raises(ValueError, match="unique"):
         run(json.dumps(request))
+
+
+def test_named_custom_candidates_keep_ids_and_optional_fallbacks():
+    request = {
+        "text": "0 1\n1 3\n2 5\n3 7\n4 9",
+        "models": ["custom"],
+        "custom": {
+            "expression": "a*x+b",
+            "parameters": ["a", "b"],
+            "initial": [1, 0],
+            "name": " My curve <test> ",
+        },
+        "instances": [
+            {
+                "id": "candidate-named",
+                "name": "custom",
+                "label": "",
+                "custom": {
+                    "expression": "a*x",
+                    "parameters": ["a"],
+                    "initial": [1],
+                    "name": "Through origin",
+                },
+            },
+            {
+                "id": "candidate-unnamed",
+                "name": "custom",
+                "label": "",
+                "custom": {"expression": "a*x", "parameters": ["a"], "initial": [1]},
+            },
+        ],
+    }
+    items = json.loads(run(json.dumps(request)))["results"]
+    assert [item["label"] for item in items] == [
+        "My curve <test>",
+        "Through origin",
+        "custom variant 2",
+    ]
+    assert [item["id"] for item in items] == ["custom", "candidate-named", "candidate-unnamed"]
+    assert all(item["name"] == "custom" and "error" not in item for item in items)
+    request["custom"]["name"] = ""
+    assert json.loads(run(json.dumps(request)))["results"][0]["label"] == "custom"
