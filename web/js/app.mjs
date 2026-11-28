@@ -6,6 +6,7 @@ import { renderSuggestions } from "./suggestions.mjs";
 const $ = (id) => document.getElementById(id);
 const sample =
   "X\tY\n0\t2.10\n0.5\t2.63\n1\t3.36\n1.5\t4.18\n2\t5.52\n2.5\t6.88\n3\t8.98\n3.5\t11.39\n4\t14.82\n4.5\t18.78";
+let latestResult;
 let worker,
   ready = false;
 function status(text, error = false) {
@@ -24,6 +25,7 @@ function busy(active) {
   $("cancel").hidden = !active;
 }
 function invalidate() {
+  latestResult = null;
   setDiagnostics(null);
   $("results").replaceChildren();
   $("suggestions-panel").hidden = true;
@@ -60,6 +62,7 @@ function run(action = "fit") {
     $("degree").reportValidity();
     return;
   }
+  latestResult = null;
   setDiagnostics(null);
   $("results").replaceChildren();
   $("suggestions-panel").hidden = true;
@@ -111,12 +114,18 @@ function start(auto = false) {
     } else if (data.type === "result") {
       busy(false);
       try {
+        latestResult = data.result;
         await draw(
           data.result.x,
           data.result.y,
           data.result.results
             .filter((r) => !r.error)
-            .map((r) => ({ x: r.curve_x, y: r.curve_y, label: r.name })),
+            .map((r) => ({
+              x: r.curve_x,
+              y: r.curve_y,
+              label: r.name,
+              inference: r.inference,
+            })),
           { sigma_x: data.result.sigma_x, sigma_y: data.result.sigma_y },
         );
         $("count").textContent = `${data.result.x.length} observations`;
@@ -206,6 +215,22 @@ $("format").addEventListener("change", updateUncertainties);
 $("custom-enabled").addEventListener("change", () => {
   $("custom-fields").hidden = !$("custom-enabled").checked;
 });
+$("band-mode").onchange = () => {
+  if (latestResult)
+    draw(
+      latestResult.x,
+      latestResult.y,
+      latestResult.results
+        .filter((r) => !r.error)
+        .map((r) => ({
+          x: r.curve_x,
+          y: r.curve_y,
+          label: r.name,
+          inference: r.inference,
+        })),
+      { sigma_x: latestResult.sigma_x, sigma_y: latestResult.sigma_y },
+    );
+};
 setupTabs();
 $("diagnostic-model").onchange = drawDiagnostics;
 $("diagnostic-mode").onchange = drawDiagnostics;

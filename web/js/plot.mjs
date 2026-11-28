@@ -14,9 +14,37 @@ export function draw(x, y, curves = [], uncertainties = {}) {
   const style = getComputedStyle(document.documentElement);
   const color = (name) =>
     style.getPropertyValue(`--model-${name}`).trim() || "#b5ed80";
+  const bandMode = document.getElementById("band-mode")?.value || "none";
+  const bandTraces = curves.flatMap((c) => {
+    const lower = c.inference?.bands?.[`${bandMode}_lower`],
+      upper = c.inference?.bands?.[`${bandMode}_upper`];
+    if (!lower || !upper) return [];
+    return [
+      {
+        x: c.x,
+        y: lower,
+        line: { width: 0 },
+        mode: "lines",
+        showlegend: false,
+        hoverinfo: "skip",
+      },
+      {
+        x: c.x,
+        y: upper,
+        line: { width: 0 },
+        mode: "lines",
+        fill: "tonexty",
+        fillcolor: color(c.label) + "22",
+        name: c.label + " " + bandMode + " band",
+        showlegend: false,
+        hoverinfo: "skip",
+      },
+    ];
+  });
   return Plotly.react(
     "plot",
     [
+      ...bandTraces,
       {
         x,
         y,

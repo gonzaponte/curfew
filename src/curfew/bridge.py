@@ -8,6 +8,7 @@ from .custom import create_custom_model
 from .data import parse_csv, parse_table
 from .diagnostics import residual_diagnostics
 from .fitting import fit
+from .inference import parameter_inference
 from .metrics import metrics
 from .suggestions import suggest_models
 
@@ -64,6 +65,7 @@ def run(payload):
             item.update(
                 equation=result.model.equation,
                 diagnostics=residual_diagnostics(data, result),
+                inference=parameter_inference(data, result, grid),
                 chi2=result.chi2,
                 reduced_chi2=result.reduced_chi2,
                 dof=result.dof,

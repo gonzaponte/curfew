@@ -121,6 +121,7 @@ export function render(data) {
                 model: result.name,
                 equation: result.equation,
                 parameters: result.parameters,
+                inference: result.inference,
                 metrics: result.metrics,
                 chi2: result.chi2,
                 reduced_chi2: result.reduced_chi2,

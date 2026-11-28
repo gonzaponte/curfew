@@ -1,6 +1,7 @@
 let current;
 export function setDiagnostics(data) {
   current = data;
+  document.getElementById("inference").replaceChildren();
   const selector = document.getElementById("diagnostic-model");
   selector.replaceChildren();
   for (const result of data?.results || []) {
@@ -30,6 +31,58 @@ export function drawDiagnostics() {
   if (!result) return;
   const mode = document.getElementById("diagnostic-mode").value;
   const d = result.diagnostics;
+  const root = document.getElementById("inference");
+  root.replaceChildren();
+  const inference = result.inference;
+  if (inference) {
+    const title = document.createElement("h3");
+    title.textContent = "Parameter uncertainty";
+    root.append(title);
+    for (const [name, value] of Object.entries(result.parameters)) {
+      const line = document.createElement("p");
+      const error = inference.standard_errors[name];
+      line.textContent = `${name}: ${value.toPrecision(6)} ± ${error === null ? "unavailable" : error.toPrecision(4)} (1σ)`;
+      root.append(line);
+    }
+    inference.warnings.forEach((warning) => {
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = warning;
+      root.append(p);
+    });
+    if (inference.correlation) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Parameter correlations";
+      details.append(summary);
+      const wrap = document.createElement("div");
+      wrap.className = "table-scroll";
+      const table = document.createElement("table");
+      const names = Object.keys(result.parameters);
+      const head = document.createElement("tr");
+      for (const name of ["", ...names]) {
+        const th = document.createElement("th");
+        th.textContent = name;
+        head.append(th);
+      }
+      table.append(head);
+      inference.correlation.forEach((row, index) => {
+        const tr = document.createElement("tr");
+        const label = document.createElement("th");
+        label.textContent = names[index];
+        tr.append(label);
+        row.forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value === null ? "—" : value.toFixed(3);
+          tr.append(td);
+        });
+        table.append(tr);
+      });
+      wrap.append(table);
+      details.append(wrap);
+      root.append(details);
+    }
+  }
   let traces = [],
     label = "Y − fitted Y";
   if (mode === "joint") {
