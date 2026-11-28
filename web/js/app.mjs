@@ -1,3 +1,5 @@
+import { setupTabs } from "./tabs.mjs";
+import { setDiagnostics, drawDiagnostics } from "./diagnostics.mjs";
 import { draw } from "./plot.mjs";
 import { render } from "./results.mjs";
 import { renderSuggestions } from "./suggestions.mjs";
@@ -22,6 +24,7 @@ function busy(active) {
   $("cancel").hidden = !active;
 }
 function invalidate() {
+  setDiagnostics(null);
   $("results").replaceChildren();
   $("suggestions-panel").hidden = true;
   $("suggestions").replaceChildren();
@@ -57,6 +60,7 @@ function run(action = "fit") {
     $("degree").reportValidity();
     return;
   }
+  setDiagnostics(null);
   $("results").replaceChildren();
   $("suggestions-panel").hidden = true;
   busy(true);
@@ -135,6 +139,7 @@ function start(auto = false) {
           );
         } else {
           render(data.result);
+          setDiagnostics(data.result);
           status("Fit complete.");
         }
       } catch (error) {
@@ -201,5 +206,9 @@ $("format").addEventListener("change", updateUncertainties);
 $("custom-enabled").addEventListener("change", () => {
   $("custom-fields").hidden = !$("custom-enabled").checked;
 });
+setupTabs();
+$("diagnostic-model").onchange = drawDiagnostics;
+$("diagnostic-mode").onchange = drawDiagnostics;
+document.addEventListener("workspace-tab", drawDiagnostics);
 loadSample();
 start(true);

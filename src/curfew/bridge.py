@@ -6,6 +6,7 @@ import numpy as np
 
 from .custom import create_custom_model
 from .data import parse_csv, parse_table
+from .diagnostics import residual_diagnostics
 from .fitting import fit
 from .metrics import metrics
 from .suggestions import suggest_models
@@ -62,6 +63,7 @@ def run(payload):
             grid = np.linspace(float(np.min(data.x)), float(np.max(data.x)), 300)
             item.update(
                 equation=result.model.equation,
+                diagnostics=residual_diagnostics(data, result),
                 chi2=result.chi2,
                 reduced_chi2=result.reduced_chi2,
                 dof=result.dof,

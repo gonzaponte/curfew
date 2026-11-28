@@ -1,0 +1,91 @@
+let current;
+export function setDiagnostics(data) {
+  current = data;
+  const selector = document.getElementById("diagnostic-model");
+  selector.replaceChildren();
+  for (const result of data?.results || []) {
+    if (result.error) continue;
+    const option = document.createElement("option");
+    option.value = result.name;
+    option.textContent = result.name;
+    selector.append(option);
+  }
+  document.getElementById("diagnostic-mode").value = data?.sigma_x
+    ? "joint"
+    : data?.sigma_y
+      ? "normalized"
+      : "vertical";
+  drawDiagnostics();
+}
+export function drawDiagnostics() {
+  const plot = document.getElementById("residual-plot");
+  if (!current || !globalThis.Plotly) {
+    if (globalThis.Plotly) Plotly.purge(plot);
+    return;
+  }
+  if (document.getElementById("view-diagnostics").hidden) return;
+  const result = current.results.find(
+    (item) => item.name === document.getElementById("diagnostic-model").value,
+  );
+  if (!result) return;
+  const mode = document.getElementById("diagnostic-mode").value;
+  const d = result.diagnostics;
+  let traces = [],
+    label = "Y − fitted Y";
+  if (mode === "joint") {
+    label = "Normalized corrections";
+    if (d.x_correction)
+      traces.push({
+        x: current.x,
+        y: d.x_correction,
+        name: "(adjusted X − X) / σx",
+        mode: "markers",
+        marker: { color: "#67d5ee" },
+      });
+    if (d.y_correction)
+      traces.push({
+        x: current.x,
+        y: d.y_correction,
+        name: "(f(adjusted X) − Y) / σy",
+        mode: "markers",
+        marker: { color: "#f4bb72" },
+      });
+  } else {
+    const values = mode === "normalized" ? d.normalized : d.vertical;
+    label = mode === "normalized" ? "(Y − f(X)) / σy" : "Y − f(X)";
+    if (values)
+      traces = [
+        {
+          x: current.x,
+          y: values,
+          name: label,
+          mode: "markers",
+          marker: { color: "#b5ed80", size: 7 },
+        },
+      ];
+  }
+  document.getElementById("diagnostic-note").textContent = traces.length
+    ? mode === "joint"
+      ? "For X/Y fits, the sum of squares of both correction components equals minimized χ²."
+      : "Vertical residuals are evaluated at observed X. For X/Y fits these are not the minimized joint residuals."
+    : "This diagnostic needs measurement uncertainties.";
+  Plotly.react(
+    plot,
+    traces,
+    {
+      paper_bgcolor: "#111925",
+      plot_bgcolor: "#111925",
+      font: { color: "#a3b2c7" },
+      margin: { t: 30, l: 65, r: 20, b: 55 },
+      xaxis: { title: { text: "Observed X" }, gridcolor: "#293649" },
+      yaxis: {
+        title: { text: label },
+        gridcolor: "#293649",
+        zerolinecolor: "#b5ed80",
+        zerolinewidth: 1,
+      },
+      legend: { orientation: "h", y: 1.15 },
+    },
+    { responsive: true, displaylogo: false },
+  );
+}

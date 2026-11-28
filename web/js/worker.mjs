@@ -14,6 +14,7 @@ try {
       "fitting",
       "metrics",
       "bridge",
+      "diagnostics",
       "suggestions",
     ].map(async (name) => {
       const response = await fetch(

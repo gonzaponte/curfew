@@ -522,3 +522,33 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 18px;
+  white-space: nowrap;
+}
+.tabs button[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab-content {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+#residual-plot {
+  height: 430px;
+  min-width: 0;
+}

@@ -7,11 +7,7 @@ lint:
     ruff check .
     ruff format --check .
     prettier --check web scripts/*.mjs tests/*.mjs .github/workflows/*.yml
-    node --check web/js/app.mjs
-    node --check web/js/worker.mjs
-    node --check web/js/plot.mjs
-    node --check web/js/results.mjs
-    node --check web/js/suggestions.mjs
+    for file in web/js/*.mjs; do node --check "$file"; done
 
 # Format Python sources.
 format:

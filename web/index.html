@@ -154,38 +154,94 @@ a * exp(b*x) + c</textarea>
           </p>
         </section>
         <div class="analysis">
-          <section class="panel">
-            <div class="section-heading">
-              <h2>Observations &amp; fitted curves</h2>
-              <span id="count" class="hint">Example observations</span>
-            </div>
-            <div
-              id="plot"
-              role="img"
-              aria-label="Experimental observations and fitted curves"
-            ></div>
-          </section>
-          <section
-            class="panel"
-            id="suggestions-panel"
-            hidden
-            aria-labelledby="suggestions-title"
+          <nav role="tablist" aria-label="Analysis views" class="tabs">
+            <button
+              role="tab"
+              id="tab-fit"
+              data-tab="fit"
+              aria-controls="view-fit"
+              aria-selected="true"
+            >
+              Fit
+            </button>
+            <button
+              role="tab"
+              id="tab-diagnostics"
+              data-tab="diagnostics"
+              aria-controls="view-diagnostics"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Diagnostics
+            </button>
+          </nav>
+          <div
+            id="view-fit"
+            role="tabpanel"
+            aria-labelledby="tab-fit"
+            class="tab-content"
           >
-            <h2 id="suggestions-title">Suggested models</h2>
-            <div id="suggestions"></div>
-          </section>
-          <section class="panel" aria-labelledby="results-title">
-            <h2 id="results-title">Fit comparison</h2>
-            <p class="hint">
-              In-sample metrics. Compare model assumptions as well as fit
-              quality.
-            </p>
-            <div id="results">
-              <p>
-                Select models and run a fit to inspect parameters and
-                diagnostics.
+            <section class="panel">
+              <div class="section-heading">
+                <h2>Observations &amp; fitted curves</h2>
+                <span id="count" class="hint">Example observations</span>
+              </div>
+              <div
+                id="plot"
+                role="img"
+                aria-label="Experimental observations and fitted curves"
+              ></div>
+            </section>
+            <section
+              class="panel"
+              id="suggestions-panel"
+              hidden
+              aria-labelledby="suggestions-title"
+            >
+              <h2 id="suggestions-title">Suggested models</h2>
+              <div id="suggestions"></div>
+            </section>
+            <section class="panel" aria-labelledby="results-title">
+              <h2 id="results-title">Fit comparison</h2>
+              <p class="hint">
+                In-sample metrics. Compare model assumptions as well as fit
+                quality.
               </p>
+              <div id="results">
+                <p>
+                  Select models and run a fit to inspect parameters and
+                  diagnostics.
+                </p>
+              </div>
+            </section>
+          </div>
+          <section
+            id="view-diagnostics"
+            role="tabpanel"
+            aria-labelledby="tab-diagnostics"
+            class="panel"
+            hidden
+          >
+            <h2>Residual diagnostics</h2>
+            <div class="pair">
+              <label>Model<select id="diagnostic-model"></select></label
+              ><label
+                >Residual type<select id="diagnostic-mode">
+                  <option value="vertical">Vertical residuals</option>
+                  <option value="normalized">
+                    Normalized vertical residuals
+                  </option>
+                  <option value="joint">X/Y corrections</option>
+                </select></label
+              >
             </div>
+            <p id="diagnostic-note" class="hint">
+              Run a fit to inspect residuals.
+            </p>
+            <div
+              id="residual-plot"
+              aria-label="Residual diagnostics plot"
+            ></div>
           </section>
         </div>
       </div>
