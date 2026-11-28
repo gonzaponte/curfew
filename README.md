@@ -30,12 +30,25 @@ deviations must be finite and strictly positive. The plot displays error bars;
 results show minimized χ², reduced χ² and degrees of freedom. With no supplied
 uncertainties, unit σy is assumed and χ² equals SSR.
 
-Use **Suggest models** to screen the six built-in families (quadratic for the
-polynomial) and review up to five candidates. Scores use three-fold held-out
-data and the selected uncertainties, with a preference for simpler near-ties.
-At least 9 observations and 6 distinct X values are needed. Select **Fit suggested
-models** to compare them, or keep choosing models manually. Suggestions are
-advisory, not a scientific model identification or extrapolation guarantee.
+The workspace has four tabs:
+
+- **Fit:** curve overlay, optional bands, model comparison and exports.
+- **Diagnostics:** vertical/normalized residuals, X/Y corrections, parameter
+  errors, correlations and starting-point outcomes.
+- **Data:** raw input, column mapping, uncertainties, axis labels/units and an
+  editable preview with invalid cells highlighted. Apply table edits before fitting.
+- **Session:** save/reopen raw data, settings, formulas, bounds, results and
+  software provenance. Imported results are historical until recomputed.
+
+Advanced fit settings are collapsed by default. They provide initial values,
+lower/upper bounds, fixed parameters and up to eight deterministic starting
+points for each model.
+
+**Suggest models** offers up to five candidates that pass held-out screening,
+parameter-identification checks and a constant-baseline comparison. Review fold
+variation and choose interleaved, blocked, forward or experimental-group
+validation. A small shortlist is intentional when evidence is weak. At least
+nine observations and six distinct X values are required.
 
 No application URL is available yet: this checkout has no Git remote configured.
 See [deployment instructions](docs/development.md#github-pages).

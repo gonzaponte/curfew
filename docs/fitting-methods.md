@@ -45,7 +45,8 @@ Custom fits require more observations than parameters and varying X. Initial
 values matter: a poor starting point can fail to converge or reach a local
 minimum. Expressions must produce finite real values on all observations and
 the plotted grid. Domain errors and overflow stop that candidate and are shown
-alongside other models' results. Custom parameter bounds are not yet supported.
+alongside other models' results. Advanced fit settings support named parameter
+bounds, fixed values and multiple starts.
 
 From Python:
 
@@ -99,38 +100,92 @@ References: [SciPy curve_fit](https://docs.scipy.org/doc/scipy/reference/generat
 and [least_squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html).
 
 
+## Residual diagnostics and local inference
+
+The Diagnostics tab separates residual inspection from the fit comparison.
+Vertical residuals are Y−f(X), evaluated at observed X. Normalized vertical
+residuals divide by σy. For X/Y fits the normalized corrections are
+(ξ−X)/σx and (f(ξ)−Y)/σy; their combined squared norm reproduces χ².
+They are not interchangeable with vertical residuals.
+
+Parameter standard errors and correlations use a scale-aware finite-difference
+Jacobian at the optimum. Without supplied uncertainties covariance is scaled
+by χ²/ν. With supplied uncertainties their scale is treated as absolute. For
+X/Y errors, nuisance X coordinates are eliminated locally using the Schur
+complement, giving effective local variance σy²+(df/dx)²σx² in the information
+matrix. This approximation is only for inference: fitting still minimizes the
+full joint objective. Fixed parameters have zero conditional uncertainty and
+are identified as fixed. A Jacobian condition number over 1e8 or an active
+parameter bound suppresses symmetric covariance estimates rather than showing
+misleading errors. Non-identifiability does not invalidate the residual plot.
+
+Optional 95% bands on the Fit tab are pointwise, local linearized intervals for
+the mean response. Known-noise fits use normal critical values; estimated-noise
+fits use Student-t critical values. Prediction bands additionally include the
+estimated residual variance and are available only without supplied measurement
+uncertainties. New-observation noise cannot be inferred from arbitrary supplied
+σ columns. Bands are not simultaneous intervals or extrapolation guarantees.
+Strong nonlinearity, non-Gaussian errors and parameters near constraints require
+more detailed inference than these local approximations.
+
+## Bounds, fixed parameters and multiple starts
+
+Collapsed Advanced fit settings configure one model at a time. Blank initial
+values use automatic estimates; bounds may be one-sided. Fixed parameters need
+an explicit value, are removed from optimization, and reduce the free parameter
+count used in ν=n−p. Equal lower/upper bounds are rejected; use Fixed instead.
+Gaussian width remains positive. Named options work for custom and built-in
+models and all uncertainty modes. Settings are per model, not per dataset.
+
+Choose one to eight deterministic starting points. Each is independently fitted;
+the converged result with lowest χ² is retained, failed starts remain recorded,
+and substantially different objective values produce a warning. Start outcomes
+are available under Diagnostics. Multiple starts do not certify a global minimum.
+
+Python example:
+
+```python
+result = fit(dataset, "exponential", initial={"amplitude": 2, "rate": -0.5},
+             bounds={"amplitude": [0, None], "rate": [None, 0]},
+             fixed={}, starts=4)
+```
+
 ## Model suggestions
 
-**Suggest models** screens the built-in linear, quadratic polynomial,
-exponential, logarithmic, power-law and Gaussian models. It does not invent
-custom expressions or search high-degree polynomials. At least 9 observations
-and 6 distinct X values are required; constant Y produces guidance to try a
-constant custom function instead of a curve-family ranking.
+Suggestions screen the six built-in families, using degree two for polynomial.
+Custom expressions and high-degree polynomial searches remain manual. At least
+nine observations and six distinct X values are required. Constant Y returns
+guidance to use a constant custom function rather than a family ranking.
 
-Three deterministic folds hold out every third sorted distinct-X group.
-Duplicate X values remain together. Each model is trained on two folds and
-scored on the held-out fold, then checked for successful fitting on all data.
-Scores average squared held-out residuals over observations. With Y errors,
-residuals are normalized by σy; with X/Y errors, fixed fitted model parameters
-are scored using the minimized joint normalized X/Y distance, profiling each
-held-out latent X. Held-out Y is never used to estimate model parameters.
+Validation choices are interleaved X groups, contiguous X blocks, forward in
+X/time, or explicit experimental groups. Duplicate X values stay together for
+X-based strategies. Explicit group labels stay together even when X differs.
+Forward validation uses expanding training windows strictly before each test
+block. There are three folds; for forward validation only later blocks are
+scored. Scores are averaged over all held-out observations, not over unequal
+folds. Fold standard deviation is descriptive, not a confidence interval.
 
-Models must complete every fold and full-data fitting; skipped domains and
-convergence failures are shown. Each fit has a 2000-evaluation limit; held-out
-X/Y profiling has a 300-evaluation limit. Up to five candidates are offered,
-choosing fewer parameters when scores are within 1%, with an additional
-floating-point floor scaled to Y/noise units. Covariance/conditioning warnings
-remain visible. No R² criterion is used and checkboxes do not change until
-**Fit suggested models** is selected. Applying suggestions replaces the manual
-selection and sets polynomial degree to two when applicable. Input changes
-invalidate suggestions. Cancellation restarts the worker as for ordinary fits.
+A constant baseline is estimated separately from each training fold, using
+inverse-variance Y weights when supplied. Candidate scores are squared residuals
+(no uncertainty), normalized squared Y residuals (Y only), or normalized joint
+X/Y distances with model parameters fixed (both axes). Held-out Y never estimates
+model parameters. Candidates must converge in every fold and on all data, have
+locally identifiable full-data parameters, improve over the constant baseline
+by at least 10%, and score no worse than the best score plus 25% of the gap from
+the best to baseline (apart from a scale-aware floating-point tolerance).
 
-These are screening scores for the observed X range, not probabilities,
-independent-test estimates, global-optimum certificates or evidence of the
-physical mechanism. The folds do not model time dependence, grouped experiments
-or correlated observations. Candidate selection itself uses the validation
-scores, so subsequent generalization claims require independent validation.
-Different noise assumptions can change rankings. Custom functions remain manual.
+Up to five eligible candidates are shown. Simpler candidates are preferred when
+scores differ by at most 1%, with a numerical floor scaled to Y/noise units.
+Skipped domains, poor identification, weak scores and convergence failures are
+explained. User selection changes only on Fit suggested models. Applying a
+suggested polynomial sets degree two. Suggestions use default model settings;
+manual bounds/fixed settings are applied when fitting the chosen models.
+Each screening fit has a 2000-evaluation limit and held-out X profiling 300.
+
+Scores are screening aids within the observed X range, not probabilities or
+independent-test performance estimates. Selection itself uses these scores.
+Correlated experiments or time dependence require appropriate group/forward
+validation; independent validation is still needed for generalization claims.
 
 Reference: [cross-validation and model selection](https://scikit-learn.org/stable/modules/cross_validation.html).
-The implementation uses the existing NumPy/SciPy engine, without scikit-learn.
+No scikit-learn dependency is introduced; NumPy and SciPy provide the engine.

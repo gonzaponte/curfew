@@ -42,3 +42,24 @@ GitHub Pages serves files only; Python executes entirely in the browser.
 
 References: [Pyodide worker documentation](https://pyodide.org/en/stable/usage/webworker.html)
 and [Plotly setup](https://plotly.com/javascript/getting-started/).
+
+
+The analysis area uses accessible keyboard-operated Fit, Diagnostics, Data and
+Session tabs. Residual plots render on demand; optional bands and advanced
+parameter controls are not added to the default plot. Data preview is a
+separate Python action that returns raw strings plus per-cell validation errors.
+Edits serialize as CSV only when applied. Original source text is retained
+until then; unapplied edits block fitting/saving. Validation errors never discard
+observations. Axis labels and units are presentation metadata.
+
+`inference.py` computes local conditional covariance/correlations and pointwise
+bands; `diagnostics.py` supplies the residual components for each noise model.
+Configured models optimize only free parameters. Multistart fits reuse the same
+SciPy solver with deterministic seeds and retain per-start outcomes.
+
+Session files are versioned local JSON snapshots, validated before UI mutation.
+Saved results carry Python/NumPy/SciPy/CURFEW versions and build provenance.
+Imported results are historical and may be recomputed; no saved executable code
+is evaluated beyond the normal restricted custom expression interpreter.
+Build provenance comes from Git HEAD and pinned runtime/library versions.
+Browser CI uses the Nix-pinned Chromium package and the real CDN runtime.
