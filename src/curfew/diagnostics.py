@@ -1,7 +1,5 @@
 """Residual diagnostics computed consistently with the minimized objective."""
 
-import numpy as np
-
 
 def residual_diagnostics(data, result):
     vertical = data.y - result.fitted
