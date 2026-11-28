@@ -18,7 +18,7 @@ def test_narrow_peak_recovery():
 
 
 def test_large_x_offset_warns_of_conditioning():
-    x = 1e5 + np.arange(30.0)
+    x = 1e10 + np.arange(30.0)
     data = Dataset(x, 2 * x + 3)
     result = fit(data, "linear")
     assert any("condition" in warning for warning in result.warnings)

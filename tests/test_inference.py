@@ -43,4 +43,24 @@ def test_analytic_derivatives_resolve_large_x_small_rate():
     np.testing.assert_allclose(jacobian[:, 1], 2 * x * np.exp(1e-9 * x), rtol=1e-12)
     np.testing.assert_allclose(slope, 2e-9 * np.exp(1e-9 * x), rtol=1e-12)
     data = Dataset(x, 2 * np.exp(1e-9 * x), sigma_y=np.full(len(x), 0.1))
-    assert not parameter_inference(data, fit(data, "exponential"))["identifiable"]
+    assert parameter_inference(data, fit(data, "exponential"))["identifiable"]
+
+
+def test_units_do_not_change_identifiability_or_physical_errors():
+    x = np.linspace(0, 4, 30)
+    y = 2 * x + 1
+    infos = []
+    for scale in [1, 1e9, 1e-9]:
+        data = Dataset(x * scale, y, sigma_y=np.full(len(x), 0.1))
+        result = fit(data, "linear")
+        info = parameter_inference(data, result)
+        assert info["identifiable"]
+        infos.append(
+            (
+                result.parameters[0] * scale,
+                info["standard_errors"]["slope"] * scale,
+                info["standard_errors"]["intercept"],
+                info["condition_number"],
+            )
+        )
+    np.testing.assert_allclose(infos, np.tile(infos[0], (3, 1)), rtol=1e-6)

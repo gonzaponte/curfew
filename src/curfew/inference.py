@@ -119,14 +119,20 @@ def parameter_inference(data, result, grid=None):
         covariance = np.zeros((len(names), len(names)))
         condition = 1.0
         if free:
-            _, singular, vh = np.linalg.svd(weighted, full_matrices=False)
+            column_scale = np.linalg.norm(weighted, axis=0)
+            if np.any(column_scale == 0) or not np.all(np.isfinite(column_scale)):
+                raise ValueError("A free parameter has zero or non-finite sensitivity.")
+            balanced = weighted / column_scale
+            _, singular, vh = np.linalg.svd(balanced, full_matrices=False)
             if len(singular) != len(free) or singular[-1] <= singular[0] * 1e-8 or singular[0] == 0:
                 raise ValueError(
                     "Parameters are not independently determined; covariance is unreliable."
                 )
             condition = float(singular[0] / singular[-1])
             scale = result.chi2 / result.dof if data.sigma_y is None else 1.0
-            covariance[np.ix_(free, free)] = (vh.T / (singular**2)) @ vh * scale
+            covariance[np.ix_(free, free)] = (
+                ((vh.T / (singular**2)) @ vh) / np.outer(column_scale, column_scale) * scale
+            )
         if getattr(result, "active_bounds", []):
             raise ValueError(
                 "A parameter is at a bound; symmetric covariance intervals are unreliable."

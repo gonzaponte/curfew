@@ -131,7 +131,13 @@ def _fit_once(
             if data.sigma_y is not None:
                 design = design / data.sigma_y[:, None]
                 target = y / data.sigma_y
-            parameters, _, rank, singular = np.linalg.lstsq(design, target, rcond=None)
+            column_scale = np.linalg.norm(design, axis=0)
+            if np.any(column_scale == 0) or not np.all(np.isfinite(column_scale)):
+                raise FitError("A design column has zero or non-finite scale.")
+            parameters, _, rank, singular = np.linalg.lstsq(
+                design / column_scale, target, rcond=None
+            )
+            parameters = parameters / column_scale
             if rank != count:
                 raise FitError("Design matrix is rank deficient; rescale X or reduce degree.")
             if singular[0] / singular[-1] > 1e8:
@@ -158,6 +164,8 @@ def _fit_once(
                     x,
                     y,
                     p0=guess,
+                    method="trf",
+                    x_scale="jac",
                     sigma=data.sigma_y,
                     absolute_sigma=data.sigma_y is not None,
                     bounds=(lower, upper),
