@@ -11,17 +11,9 @@ lint:
 format:
     ruff format .
 
-# Run tests; milestone 1 has no tests yet.
+# Run the CPython test suite.
 test:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    status=0
-    python -m pytest || status=$?
-    if [ "$status" -eq 5 ]; then
-        echo "No tests collected: testing infrastructure arrives in milestone 2."
-    else
-        exit "$status"
-    fi
+    python -m pytest
 
 # Check the foundation, metadata, and scientific Python environment.
 check: lint test

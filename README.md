@@ -5,9 +5,9 @@ being developed for researchers, engineers, scientists, and students.
 
 ## Current status
 
-Milestone 1 establishes the repository and reproducible development environment.
-There is no fitting engine, importable Python package, web interface, or deployed
-application yet. Package code and testing infrastructure begin in milestone 2.
+Milestones 1 and 2 establish the reproducible development environment, an
+importable Python package, and a CPython test suite with a package-import smoke
+test. There is no fitting engine, web interface, or deployed application yet.
 
 Planned capabilities include pasting or uploading X/Y data, interactive plots,
 SciPy-based model fitting, fit diagnostics, model comparison, and exports.
@@ -75,16 +75,31 @@ but are not cross-platform test guarantees.
 | Command | Purpose |
 | --- | --- |
 | `just` | List available commands |
-| `just test` | Run Pytest; explicitly report the expected absence of tests in milestone 1 |
+| `just test` | Run the CPython test suite with Pytest |
 | `just lint` | Run Ruff lint and formatting checks |
 | `just format` | Format Python code |
 | `just check` | Run lint/tests, parse metadata, and verify scientific imports |
 | `nix flake check` | Validate the flake |
 
-No Python source or tests exist yet, so Ruff may report that no Python files
-were found. The test recipe tolerates only Pytest's no-tests exit code (5);
-all actual test failures propagate. This milestone verifies environment setup,
-not numerical behavior.
+Run `just test` or `python -m pytest` from the repository root inside the Nix
+shell. Pytest discovers tests under `tests/` and adds `src/` to its import path,
+so source-tree tests require no package installation. Test failures, invocation
+errors, and an empty test suite all produce a failing command. Current tests
+verify package importability; numerical tests arrive with the fitting engine.
+
+Pytest's path configuration applies only to tests. To use CURFEW from other
+Python programs, build and install the package in your chosen Python environment.
+Within the Nix shell, build a wheel with the provided packaging tools:
+
+```sh
+python -m build --wheel --no-isolation
+```
+
+The wheel is written to `dist/`. In a separate Python 3.12+ environment with
+pip available, install it using `python -m pip install dist/curfew-0.1.0-py3-none-any.whl`.
+This installs the declared scientific dependencies as needed. Outside Nix,
+dependency versions are not locked. The package currently contains only its
+initialization module.
 
 Build and serve commands will be added when the static application exists.
 There is currently nothing to preview, build, or deploy. Later milestones will
@@ -96,8 +111,8 @@ relative asset paths for project-site URLs.
 ```text
 .github/workflows/  Future CI and deployment workflows
 docs/              Future architecture, development, and fitting documentation
-src/curfew/        Future scientific Python package
-tests/             Future Python tests
+src/curfew/        Scientific Python package skeleton
+tests/             CPython tests
 web/               Future static frontend (css/, js/, assets/)
 flake.nix          Development shell definition
 flake.lock         Pinned Nix dependencies
