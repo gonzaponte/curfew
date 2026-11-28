@@ -5,23 +5,29 @@ being developed for researchers, engineers, scientists, and students.
 
 ## Current status
 
-Milestones 1–3 establish the reproducible development environment, an importable
-Python package, and tested X/Y data parsing and validation. There is no fitting
-engine, web interface, or deployed application yet.
+The first usable version is implemented: paste X/Y data or upload CSV, fit six
+model families, explore curves, compare diagnostics, and export parameters and
+fitted values. All computation runs locally in the browser through Pyodide.
 
-Planned capabilities include pasting or uploading X/Y data, interactive plots,
-SciPy-based model fitting, fit diagnostics, model comparison, and exports.
-Numerical correctness and a clear scientific workflow take priority over feature
-quantity.
+Run `just serve` inside the Nix development shell, then open
+http://localhost:8000. Load the example, choose candidate models and select
+**Run fit**. First load downloads the scientific runtime and may take a minute.
+The example is fitted automatically. Use CSV header names or zero-based indices
+to select columns. Correct invalid rows before fitting. Review equations,
+parameters and diagnostics; no model is automatically declared the winner.
+Export each successful model as parameter CSV, result JSON or observation/fitted
+CSV; use the plot toolbar's camera button for a PNG.
+
+No application URL is available yet: this checkout has no Git remote configured.
+See [deployment instructions](docs/development.md#github-pages).
 
 Screenshot: to be added when the web interface is implemented.
 
 ## Architecture and technology
 
-The planned numerical engine will be an independently testable Python package
-using NumPy, SciPy, and Pandas. A lightweight HTML/CSS/JavaScript frontend will
-run it locally through Pyodide and display interactive plots using Plotly.js.
-The application is intended for static hosting on GitHub Pages; experimental
+The numerical engine is an independently testable Python package
+using NumPy, SciPy, and Pandas. A lightweight HTML/CSS/JavaScript frontend runs it locally through Pyodide and display interactive plots using Plotly.js.
+The application supports static hosting on GitHub Pages; experimental
 data will be processed in the browser without a backend server.
 
 The development environment uses Nix, direnv, Python 3.12, Pytest, Ruff, Node.js,
@@ -80,6 +86,8 @@ but are not cross-platform test guarantees.
 | `just format` | Format Python code |
 | `just check` | Run lint/tests, parse metadata, and verify scientific imports |
 | `nix flake check` | Validate the flake |
+| `just build` | Assemble the static application in dist/ |
+| `just serve` | Build and serve locally at localhost:8000 |
 
 Run `just test` or `python -m pytest` from the repository root inside the Nix
 shell. Pytest discovers tests under `tests/` and adds `src/` to its import path,
@@ -101,19 +109,21 @@ pip available, install it using `python -m pip install dist/curfew-0.1.0-py3-non
 This installs the declared scientific dependencies as needed. Outside Nix,
 dependency versions are not locked.
 
-Build and serve commands will be added when the static application exists.
-There is currently nothing to preview, build, or deploy. Later milestones will
-add GitHub Actions for tests and GitHub Pages deployment from `main`, using
-relative asset paths for project-site URLs.
+See [architecture](docs/architecture.md), [development and deployment](docs/development.md),
+and [fitting methods and limitations](docs/fitting-methods.md).
+
+Numerical fits are unweighted and local optimization may fail or find a local
+minimum. R² alone is not a model-selection criterion. Runtime and plotting
+assets require an initial internet connection. Licensing remains deferred.
 
 ## Repository layout
 
 ```text
-.github/workflows/  Future CI and deployment workflows
-docs/              Future architecture, development, and fitting documentation
+.github/workflows/  CI and deployment workflows
+docs/              Architecture, development, and fitting documentation
 src/curfew/        Scientific Python package and data-input module
 tests/             CPython tests
-web/               Future static frontend (css/, js/, assets/)
+web/               Static frontend (css/, js/, assets/)
 flake.nix          Development shell definition
 flake.lock         Pinned Nix dependencies
 .envrc             direnv activation
