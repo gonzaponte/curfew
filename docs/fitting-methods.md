@@ -111,6 +111,12 @@ and [least_squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.o
 ## Residual diagnostics and local inference
 
 The Diagnostics tab separates residual inspection from the fit comparison.
+A horizontal count histogram beside the residual scatter shares its residual
+axis, so vertical zoom/pan stays aligned. It uses the currently displayed
+residuals, including normalized or whitened components. X/Y corrections have
+separate, color-matched overlaid histograms with common bins; their legend
+entries toggle each scatter/histogram pair together. Binning is automatic and
+the projection is descriptive, not a normality test.
 Vertical residuals are Y−f(X), evaluated at observed X. Normalized vertical
 residuals divide by σy. For X/Y fits the normalized corrections are
 (ξ−X)/σx and (f(ξ)−Y)/σy; their combined squared norm reproduces χ².

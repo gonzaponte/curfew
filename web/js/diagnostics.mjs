@@ -1,5 +1,6 @@
 import { plotTheme } from "./theme.mjs";
 let current;
+let observer;
 export function setDiagnostics(data) {
   current = data;
   document.getElementById("inference").replaceChildren();
@@ -26,6 +27,13 @@ export function drawDiagnostics() {
     return;
   }
   if (document.getElementById("view-diagnostics").hidden) return;
+  if (!observer) {
+    observer = new ResizeObserver(() => {
+      if (plot.data && !document.getElementById("view-diagnostics").hidden)
+        Plotly.Plots.resize(plot);
+    });
+    observer.observe(plot);
+  }
   const result = current.results.find(
     (item) =>
       (item.id || item.name) ===
@@ -148,16 +156,51 @@ export function drawDiagnostics() {
         ? "For X/Y fits, the sum of squares of both correction components equals minimized χ²."
         : "Vertical residuals are evaluated at observed X. For X/Y fits these are not the minimized joint residuals."
       : "This diagnostic needs measurement uncertainties.";
+  // Project each displayed component onto the same residual axis. Keeping one
+  // Y axis makes zooming/panning align the scatter and histogram automatically.
+  const histograms = traces.map((trace, index) => {
+    trace.legendgroup = `residual-${index}`;
+    return {
+      type: "histogram",
+      orientation: "h",
+      y: trace.y,
+      xaxis: "x2",
+      yaxis: "y",
+      name: trace.name,
+      legendgroup: trace.legendgroup,
+      showlegend: false,
+      bingroup: "residual-projection",
+      nbinsy: 20,
+      histfunc: "count",
+      marker: { color: trace.marker.color },
+      opacity: traces.length > 1 ? 0.55 : 0.8,
+      hovertemplate:
+        "Residual: %{y}<br>Count: %{x}<extra>%{fullData.name}</extra>",
+    };
+  });
   Plotly.react(
     plot,
-    traces,
+    [...traces, ...histograms],
     {
       paper_bgcolor: theme.color("surface"),
       plot_bgcolor: theme.color("surface"),
       font: { color: theme.color("muted") },
       hoverlabel: theme.hoverlabel,
       margin: { t: 30, l: 65, r: 20, b: 55 },
-      xaxis: { title: { text: "Observed X" }, gridcolor: theme.color("grid") },
+      xaxis: {
+        title: { text: "Observed X" },
+        domain: [0, 0.72],
+        gridcolor: theme.color("grid"),
+      },
+      xaxis2: {
+        title: { text: "Count" },
+        domain: [0.78, 1],
+        anchor: "y",
+        rangemode: "tozero",
+        nticks: 3,
+        showgrid: false,
+        zeroline: false,
+      },
       yaxis: {
         title: { text: label },
         gridcolor: theme.color("grid"),
@@ -165,6 +208,8 @@ export function drawDiagnostics() {
         zerolinewidth: 1,
       },
       legend: { orientation: "h", y: 1.15 },
+      barmode: "overlay",
+      bargap: 0.05,
     },
     { responsive: true, displaylogo: false },
   );

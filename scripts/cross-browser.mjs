@@ -324,6 +324,77 @@ try {
       );
       await page.locator("#tab-diagnostics").click();
       await page.locator("#diagnostic-model").selectOption("linear");
+      const checkProjection = async (components) => {
+        await page.waitForFunction(
+          (count) =>
+            document
+              .getElementById("residual-plot")
+              .data?.filter((trace) => trace.type === "histogram").length ===
+            count,
+          components,
+        );
+        const projection = await page.evaluate(() => {
+          const plot = document.getElementById("residual-plot");
+          return {
+            domain: plot.layout.xaxis.domain,
+            histogramDomain: plot.layout.xaxis2.domain,
+            pairs: plot.data
+              .filter((trace) => trace.type === "histogram")
+              .map((histogram) => {
+                const index = plot.data.indexOf(histogram);
+                const scatter = plot.data.find(
+                  (trace) =>
+                    trace.type !== "histogram" &&
+                    trace.legendgroup === histogram.legendgroup,
+                );
+                return {
+                  values: histogram.y,
+                  original: scatter.y,
+                  color: histogram.marker.color,
+                  originalColor: scatter.marker.color,
+                  axis: histogram.yaxis,
+                  counted: plot.calcdata[index].reduce(
+                    (sum, bin) => sum + (bin.s || 0),
+                    0,
+                  ),
+                  bins: plot._fullData[index].ybins,
+                  centers: plot.calcdata[index].map((bin) => bin.p),
+                };
+              }),
+          };
+        });
+        assert(projection.domain[1] < projection.histogramDomain[0]);
+        for (const pair of projection.pairs) {
+          assert.deepEqual(pair.values, pair.original);
+          assert.equal(pair.axis, "y");
+          assert.equal(pair.color, pair.originalColor);
+          assert.equal(pair.counted, pair.original.length);
+        }
+        if (components > 1) {
+          // Plotly stores shared bin options on the first group member only.
+          const bins = projection.pairs.find((pair) => pair.bins)?.bins;
+          assert(bins && bins.size > 0);
+          for (const pair of projection.pairs)
+            for (const center of pair.centers) {
+              const index = (center - bins.start) / bins.size - 0.5;
+              assert(Math.abs(index - Math.round(index)) < 1e-7);
+            }
+        }
+      };
+      await page.locator("#diagnostic-mode").selectOption("vertical");
+      await checkProjection(1);
+      await page.locator("#diagnostic-mode").selectOption("normalized");
+      await checkProjection(1);
+      await page.evaluate(async () => {
+        await Plotly.relayout("residual-plot", { "yaxis.range": [-1, 1] });
+      });
+      assert.deepEqual(
+        await page.evaluate(
+          () => document.getElementById("residual-plot").layout.yaxis.range,
+        ),
+        [-1, 1],
+      );
+
       await page.evaluate(() => {
         document.getElementById("profile-points").value = "9";
         document.getElementById("run-profile").click();
@@ -420,6 +491,39 @@ try {
       console.log(
         `${name}: automatic parallel fits, per-job cancellation, manual mode, cache, instances, correlated errors, profiles, bootstrap and sessions passed${offline ? " with external network blocked" : ""}`,
       );
+      // A shared residual axis also handles two correction components and constants.
+      await page.locator("#tab-diagnostics").click();
+      await page.evaluate(async (snapshot) => {
+        const { setDiagnostics } = await import("./js/diagnostics.mjs");
+        const data = structuredClone(snapshot);
+        data.sigma_x = data.x.map(() => 0.1);
+        for (const item of data.results)
+          if (!item.error) {
+            item.diagnostics.x_correction = data.x.map((_, i) => (i - 2) / 3);
+            item.diagnostics.y_correction = data.x.map(() => 0);
+          }
+        setDiagnostics(data);
+      }, saved.results);
+      await checkProjection(2);
+      await page.screenshot({
+        path: `.cache/screenshots/${name}-residual-projection.png`,
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForFunction(() => {
+        const plot = document.getElementById("residual-plot");
+        return plot._fullLayout.width <= plot.clientWidth + 1;
+      });
+      await page.screenshot({
+        path: `.cache/screenshots/${name}-residual-projection-mobile.png`,
+        fullPage: true,
+      });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+        ),
+      );
+      assert.deepEqual(errors, []);
       await context.close();
     } finally {
       await browser.close();

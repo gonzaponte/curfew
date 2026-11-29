@@ -573,7 +573,10 @@ a:focus-visible {
 }
 #residual-plot {
   height: 430px;
+  width: 100%;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 #advanced-fit {
   margin: 18px 0;
