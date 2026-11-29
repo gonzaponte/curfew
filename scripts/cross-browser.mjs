@@ -112,11 +112,22 @@ try {
             .textContent.includes("Fit complete"),
       );
       assert.equal(await requestCount(), before + 1);
+      await page.locator("#degree").fill("3");
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            '.result[data-model="polynomial"] .parameters dd',
+          ).length === 4 &&
+          document
+            .getElementById("status")
+            .textContent.includes("Fit complete"),
+      );
+      assert.equal(await requestCount(), before + 2);
       await page.locator('#models input[value="polynomial"]').uncheck();
       await page.waitForFunction(
         () => document.querySelectorAll(".result").length === 2,
       );
-      assert.equal(await requestCount(), before + 1);
+      assert.equal(await requestCount(), before + 2);
       await page.evaluate(() => {
         document.getElementById("instance-template").closest("details").open =
           true;
@@ -245,9 +256,11 @@ try {
         const { restoreOptions } = await import("./js/configuration.mjs");
         restoreInstances([]);
         restoreOptions({});
-        document.querySelectorAll("#models input").forEach((el) => {
-          el.checked = ["linear", "custom"].includes(el.value);
-        });
+        document
+          .querySelectorAll("#models input[type=checkbox]")
+          .forEach((el) => {
+            el.checked = ["linear", "custom"].includes(el.value);
+          });
         document.getElementById("custom-fields").hidden = false;
         const values = {
           data: "X Y\n0 1.1\n1 2.9\n2 5.2\n3 6.8\n4 9.1\n5 10.9",

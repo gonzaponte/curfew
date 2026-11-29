@@ -316,7 +316,7 @@ try {
     false,
   );
   const selectedBefore = await evaluate(
-    '[...document.querySelectorAll("#models input:checked")].map(el=>el.value).join(",")',
+    '[...document.querySelectorAll("#models input[type=checkbox]:checked")].map(el=>el.value).join(",")',
   );
   await evaluate('document.getElementById("suggest").click()');
   await until(
@@ -325,7 +325,7 @@ try {
   );
   assert.equal(
     await evaluate(
-      '[...document.querySelectorAll("#models input:checked")].map(el=>el.value).join(",")',
+      '[...document.querySelectorAll("#models input[type=checkbox]:checked")].map(el=>el.value).join(",")',
     ),
     selectedBefore,
   );
@@ -427,7 +427,7 @@ try {
   );
   // Bounds, fixed parameters, units and multiple starts survive a session roundtrip.
   await evaluate(
-    'document.getElementById("x-label").value="Time";document.getElementById("x-unit").value="s";document.querySelectorAll("#models input").forEach(el=>el.checked=el.value==="linear");document.getElementById("config-model").value="linear";document.getElementById("config-model").dispatchEvent(new Event("change"));document.querySelector("[data-parameter=intercept][data-setting=initial]").value="1";document.querySelector("[data-parameter=intercept][data-setting=fixed]").checked=true;document.querySelector("[data-parameter=slope][data-setting=lower]").value="0";document.querySelector("[data-parameter=slope][data-setting=upper]").value="3";document.getElementById("config-starts").value="3";document.getElementById("config-starts").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
+    'document.getElementById("x-label").value="Time";document.getElementById("x-unit").value="s";document.querySelectorAll("#models input[type=checkbox]").forEach(el=>el.checked=el.value==="linear");document.getElementById("config-model").value="linear";document.getElementById("config-model").dispatchEvent(new Event("change"));document.querySelector("[data-parameter=intercept][data-setting=initial]").value="1";document.querySelector("[data-parameter=intercept][data-setting=fixed]").checked=true;document.querySelector("[data-parameter=slope][data-setting=lower]").value="0";document.querySelector("[data-parameter=slope][data-setting=upper]").value="3";document.getElementById("config-starts").value="3";document.getElementById("config-starts").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("fit").click()',
   );
   await until(
     'document.getElementById("status").textContent.includes("Fit complete")',

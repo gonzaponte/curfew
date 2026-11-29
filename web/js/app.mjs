@@ -230,9 +230,9 @@ function column(id) {
   return /^\d+$/.test(value) ? Number(value) : value;
 }
 function requestSnapshot(action = "fit") {
-  const models = [...document.querySelectorAll("#models input:checked")].map(
-    (el) => el.value,
-  );
+  const models = [
+    ...document.querySelectorAll("#models input[type=checkbox]:checked"),
+  ].map((el) => el.value);
   return {
     action,
     instances: getInstances(),
@@ -366,7 +366,7 @@ async function displayResult(result) {
         getInstances().map((item) => ({ ...item, enabled: false })),
       );
       document
-        .querySelectorAll("#models input")
+        .querySelectorAll("#models input[type=checkbox]")
         .forEach(
           (el) => (el.checked = items.some((item) => item.name === el.value)),
         );
@@ -579,7 +579,7 @@ $("load-session").onchange = async (event) => {
     $("covariance-x").value = r.covariance?.x || "";
     $("validation-groups").value = r.validation_groups.join(", ");
     document
-      .querySelectorAll("#models input")
+      .querySelectorAll("#models input[type=checkbox]")
       .forEach((el) => (el.checked = r.models.includes(el.value)));
     $("custom-expression").value = r.custom.expression;
     $("custom-name").value = r.custom.name || "";
