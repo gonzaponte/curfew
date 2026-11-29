@@ -1,3 +1,4 @@
+import { modelLabel } from "./model-labels.mjs";
 let instanceProvider = () => [];
 let settings = {};
 const names = {
@@ -6,6 +7,17 @@ const names = {
   logarithmic: ["scale", "offset"],
   power: ["amplitude", "exponent"],
   gaussian: ["amplitude", "center", "sigma", "baseline"],
+  sigmoid: ["amplitude", "center", "width", "baseline"],
+  lorentzian: ["amplitude", "center", "gamma", "baseline"],
+  decay: ["amplitude", "tau", "baseline"],
+  saturation: ["amplitude", "half_saturation", "baseline"],
+  damped_oscillation: [
+    "amplitude",
+    "decay_rate",
+    "frequency",
+    "phase",
+    "baseline",
+  ],
 };
 export function pruneOptions(option, parameters) {
   const result = structuredClone(option);
@@ -127,7 +139,8 @@ export function setupConfiguration(provider = () => []) {
       const option = document.createElement("option");
       option.value = item.id;
       option.dataset.instance = "true";
-      option.textContent = item.label || `${item.name} variant ${index + 1}`;
+      option.textContent =
+        item.label || `${modelLabel(item.name)} variant ${index + 1}`;
       select.append(option);
     }
     select.value = [...select.options].some((o) => o.value === selected)

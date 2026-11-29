@@ -1,6 +1,8 @@
 import { plotTheme } from "./theme.mjs";
 let current;
 let observer;
+let plotQueue = Promise.resolve();
+let plotRevision = 0;
 export function setDiagnostics(data) {
   current = data;
   document.getElementById("inference").replaceChildren();
@@ -22,15 +24,25 @@ export function setDiagnostics(data) {
 }
 export function drawDiagnostics() {
   const plot = document.getElementById("residual-plot");
+  const revision = ++plotRevision;
   if (!current || !globalThis.Plotly) {
-    if (globalThis.Plotly) Plotly.purge(plot);
+    if (globalThis.Plotly)
+      plotQueue = plotQueue
+        .catch(() => {})
+        .then(() => {
+          if (revision === plotRevision) Plotly.purge(plot);
+        });
     return;
   }
   if (document.getElementById("view-diagnostics").hidden) return;
   if (!observer) {
     observer = new ResizeObserver(() => {
-      if (plot.data && !document.getElementById("view-diagnostics").hidden)
-        Plotly.Plots.resize(plot);
+      plotQueue = plotQueue
+        .catch(() => {})
+        .then(() => {
+          if (plot.data && !document.getElementById("view-diagnostics").hidden)
+            return Plotly.Plots.resize(plot);
+        });
     });
     observer.observe(plot);
   }
@@ -178,39 +190,48 @@ export function drawDiagnostics() {
         "Residual: %{y}<br>Count: %{x}<extra>%{fullData.name}</extra>",
     };
   });
-  Plotly.react(
-    plot,
-    [...traces, ...histograms],
-    {
-      paper_bgcolor: theme.color("surface"),
-      plot_bgcolor: theme.color("surface"),
-      font: { color: theme.color("muted") },
-      hoverlabel: theme.hoverlabel,
-      margin: { t: 30, l: 65, r: 20, b: 55 },
-      xaxis: {
-        title: { text: "Observed X" },
-        domain: [0, 0.72],
-        gridcolor: theme.color("grid"),
-      },
-      xaxis2: {
-        title: { text: "Count" },
-        domain: [0.78, 1],
-        anchor: "y",
-        rangemode: "tozero",
-        nticks: 3,
-        showgrid: false,
-        zeroline: false,
-      },
-      yaxis: {
-        title: { text: label },
-        gridcolor: theme.color("grid"),
-        zerolinecolor: theme.color("accent"),
-        zerolinewidth: 1,
-      },
-      legend: { orientation: "h", y: 1.15 },
-      barmode: "overlay",
-      bargap: 0.05,
-    },
-    { responsive: true, displaylogo: false },
-  );
+  plotQueue = plotQueue
+    .catch(() => {})
+    .then(() => {
+      if (
+        revision !== plotRevision ||
+        document.getElementById("view-diagnostics").hidden
+      )
+        return;
+      return Plotly.react(
+        plot,
+        [...traces, ...histograms],
+        {
+          paper_bgcolor: theme.color("surface"),
+          plot_bgcolor: theme.color("surface"),
+          font: { color: theme.color("muted") },
+          hoverlabel: theme.hoverlabel,
+          margin: { t: 30, l: 65, r: 20, b: 55 },
+          xaxis: {
+            title: { text: "Observed X" },
+            domain: [0, 0.72],
+            gridcolor: theme.color("grid"),
+          },
+          xaxis2: {
+            title: { text: "Count" },
+            domain: [0.78, 1],
+            anchor: "y",
+            rangemode: "tozero",
+            nticks: 3,
+            showgrid: false,
+            zeroline: false,
+          },
+          yaxis: {
+            title: { text: label },
+            gridcolor: theme.color("grid"),
+            zerolinecolor: theme.color("accent"),
+            zerolinewidth: 1,
+          },
+          legend: { orientation: "h", y: 1.15 },
+          barmode: "overlay",
+          bargap: 0.05,
+        },
+        { responsive: true, displaylogo: false },
+      );
+    });
 }

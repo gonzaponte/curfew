@@ -43,6 +43,8 @@ def _loss(model, parameters, data):
         lower = np.full(n, -np.inf)
         if model.name in ("power", "logarithmic"):
             lower = (np.finfo(float).eps - data.x) / data.sigma_x
+        if model.name == "saturation":
+            lower = -data.x / data.sigma_x
         pattern = vstack([eye(n), eye(n)], format="csr")
         optimum = least_squares(
             residuals,
@@ -87,7 +89,7 @@ def validation_folds(data, strategy="interleaved", groups=None):
 def suggest_models(data: Dataset, *, validation="interleaved", groups=None, progress=None):
     """Return up to five built-in families; never mutate data or choose a winner.
 
-    Test the six built-in families, using degree two for the polynomial. Hold out
+    Test the built-in families, using degree two for the polynomial. Hold out
     every third distinct X group so duplicate X observations never cross folds.
     Candidates must converge on all folds and the full dataset. Cross-validation
     is a screening aid within the observed X range, not evidence of causation or

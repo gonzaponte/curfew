@@ -5,6 +5,11 @@ const models = new Set([
   "logarithmic",
   "power",
   "gaussian",
+  "sigmoid",
+  "lorentzian",
+  "decay",
+  "saturation",
+  "damped_oscillation",
   "custom",
 ]);
 function check(condition, message) {
@@ -151,7 +156,7 @@ export function validateSession(value) {
   );
   check(
     Array.isArray(r.models) &&
-      r.models.length <= 7 &&
+      r.models.length <= models.size &&
       r.models.every((name) => models.has(name)),
     "unknown model",
   );
@@ -306,7 +311,7 @@ export function validateSession(value) {
         );
       }
     check(
-      Array.isArray(data.results) && data.results.length <= 27,
+      Array.isArray(data.results) && data.results.length <= models.size + 20,
       "saved fits",
     );
     for (const key of ["cov_x", "cov_y"])

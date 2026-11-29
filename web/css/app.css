@@ -33,6 +33,11 @@
   --model-logarithmic: #ef8db2;
   --model-power: #87d9ad;
   --model-gaussian: #80aaff;
+  --model-sigmoid: #da98f0;
+  --model-lorentzian: #ff927e;
+  --model-decay: #9accf2;
+  --model-saturation: #c9da8a;
+  --model-damped_oscillation: #f4a4d2;
   --model-custom: #e2df8b;
 }
 * {
@@ -722,4 +727,20 @@ a:focus-visible {
 .field-help.is-dismissed .help-tooltip {
   visibility: hidden;
   pointer-events: none;
+}
+
+[data-model="sigmoid"] {
+  --curve: var(--model-sigmoid);
+}
+[data-model="lorentzian"] {
+  --curve: var(--model-lorentzian);
+}
+[data-model="decay"] {
+  --curve: var(--model-decay);
+}
+[data-model="saturation"] {
+  --curve: var(--model-saturation);
+}
+[data-model="damped_oscillation"] {
+  --curve: var(--model-damped_oscillation);
 }

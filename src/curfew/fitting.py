@@ -8,7 +8,7 @@ from scipy.optimize import OptimizeWarning, curve_fit, least_squares
 from scipy.sparse import lil_matrix
 
 from .data import Dataset
-from .models import Model, get_model
+from .models import Model, get_model, intrinsic_bounds
 from .noise import whitener
 
 
@@ -38,9 +38,59 @@ class FitResult:
 
 
 def _initial(model, x, y):
-    if model.name == "gaussian":
-        baseline = float(np.min(y))
-        return [float(np.ptp(y)) or 1, float(x[np.argmax(y)]), float(np.ptp(x)) / 4, baseline]
+    order = np.argsort(x)
+    xs, ys = x[order], y[order]
+    span = float(np.ptp(x)) or 1.0
+    if model.name in ("gaussian", "lorentzian"):
+        baseline = float(np.median(np.r_[ys[: max(1, len(y) // 10)], ys[-max(1, len(y) // 10) :]]))
+        index = int(np.argmax(np.abs(y - baseline)))
+        amplitude = float(y[index] - baseline) or 1.0
+        half = np.abs(y - baseline) >= abs(amplitude) / 2
+        width = float(np.ptp(x[half])) / 2 if np.sum(half) > 1 else span / 10
+        if model.name == "gaussian":
+            width /= np.sqrt(2 * np.log(2))
+        return [amplitude, float(x[index]), max(width, span / 1000), baseline]
+    if model.name == "sigmoid":
+        size = max(1, len(x) // 8)
+        baseline, top = float(np.mean(ys[:size])), float(np.mean(ys[-size:]))
+        amplitude = top - baseline
+        center = float(xs[np.argmin(np.abs(ys - (baseline + amplitude / 2)))])
+        return [amplitude or 1, center, span / 8, baseline]
+    if model.name == "decay":
+        baseline = float(ys[-1])
+        tau = span / 3
+        amplitude = float((ys[0] - baseline) * np.exp(np.clip(xs[0] / tau, -100, 100)))
+        return [amplitude or 1, tau, baseline]
+    if model.name == "saturation":
+        baseline = float(ys[0])
+        return [float(ys[-1] - baseline) or 1, max(float(np.median(xs)), span / 10), baseline]
+    if model.name == "damped_oscillation":
+        unique, inverse = np.unique(xs, return_inverse=True)
+        averaged = np.bincount(inverse, weights=ys) / np.bincount(inverse)
+        grid = np.linspace(unique[0], unique[-1], max(len(unique), 8))
+        values = np.interp(grid, unique, averaged)
+        spectrum = np.abs(np.fft.rfft(values - np.mean(values)))
+        frequency = float(
+            np.fft.rfftfreq(len(grid), grid[1] - grid[0])[1 + np.argmax(spectrum[1:])]
+        )
+        rate = 1 / span
+        envelope = np.exp(-rate * (x - np.min(x)))
+        angle = 2 * np.pi * frequency * x
+        coefficients = np.linalg.lstsq(
+            np.column_stack([envelope * np.cos(angle), envelope * np.sin(angle), np.ones_like(x)]),
+            y,
+            rcond=None,
+        )[0]
+        amplitude = float(
+            np.hypot(*coefficients[:2]) * np.exp(np.clip(rate * np.min(x), -100, 100))
+        )
+        return [
+            amplitude,
+            rate,
+            frequency,
+            float(np.arctan2(-coefficients[1], coefficients[0])),
+            float(coefficients[2]),
+        ]
     if model.name in ("exponential", "power"):
         transformed = x if model.name == "exponential" else np.log(x)
         if np.all(y > 0):
@@ -102,10 +152,11 @@ def _fit_once(
                 )
 
             lower, upper = np.full(count + n, -np.inf), np.full(count + n, np.inf)
-            if name == "gaussian":
-                lower[2] = np.finfo(float).eps
+            lower[:count], upper[:count] = intrinsic_bounds(model)
             if getattr(model, "source", model).name in ("power", "logarithmic"):
                 lower[count:] = (np.finfo(float).eps - x) / data.sigma_x
+            if getattr(model, "source", model).name == "saturation":
+                lower[count:] = -x / data.sigma_x
             if parameter_bounds is not None:
                 lower[:count], upper[:count] = parameter_bounds
             sparsity = lil_matrix((2 * n, count + n), dtype=int)
@@ -167,9 +218,7 @@ def _fit_once(
             guess = _initial(model, x, y) if initial is None else initial
             guess = np.asarray(guess, dtype=float)
             model.evaluate(x, guess)
-            lower, upper = np.full(count, -np.inf), np.full(count, np.inf)
-            if name == "gaussian":
-                lower[2] = np.finfo(float).eps
+            lower, upper = intrinsic_bounds(model)
             if parameter_bounds is not None:
                 lower, upper = parameter_bounds
             if loss != "linear":
@@ -346,10 +395,7 @@ def fit(
             guess = np.asarray(initial, dtype=float).copy()
         if guess.shape != (len(names),) or not np.all(np.isfinite(guess)):
             raise FitError("Provide one finite initial value per parameter.")
-        lower = np.full(len(names), -np.inf)
-        upper = np.full(len(names), np.inf)
-        if model.name == "gaussian":
-            lower[2] = np.finfo(float).eps
+        lower, upper = intrinsic_bounds(model)
         for key, pair in bounds.items():
             if not isinstance(pair, (list, tuple)) or len(pair) != 2:
                 raise FitError("Each bound must contain a lower and upper value (or null).")

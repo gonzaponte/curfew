@@ -93,3 +93,22 @@ test("automatic fitting preference is optional and validated", async () => {
   manual.auto_fit = "yes";
   await assert.rejects(createSession(manual, null), /automatic fitting/);
 });
+
+test("physical model families roundtrip in sessions", async () => {
+  const physical = structuredClone(settings);
+  physical.request.models = [
+    "sigmoid",
+    "lorentzian",
+    "decay",
+    "saturation",
+    "damped_oscillation",
+  ];
+  physical.request.model_options = {
+    lorentzian: { starts: 2, bounds: { gamma: [0.01, null] } },
+  };
+  const saved = await createSession(physical, null);
+  assert.deepEqual(
+    (await readSession(JSON.stringify(saved))).settings,
+    physical,
+  );
+});

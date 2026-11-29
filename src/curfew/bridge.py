@@ -15,7 +15,7 @@ from .diagnostics import residual_diagnostics
 from .fitting import fit
 from .inference import parameter_inference
 from .metrics import metrics
-from .models import get_model
+from .models import MODEL_LABELS, MODEL_NAMES, get_model
 from .preview import preview_data
 from .suggestions import suggest_models
 
@@ -38,7 +38,7 @@ def candidates(request):
             "name": name,
             "degree": request.get("degree", 2),
             "custom": request.get("custom", {}),
-            "label": name,
+            "label": MODEL_LABELS.get(name, name),
         }
         for name in request.get("models", [])
     ]
@@ -63,15 +63,7 @@ def candidates(request):
         ):
             raise ValueError("Model instance IDs must be unique candidate IDs.")
         seen.add(identifier)
-        if item.get("name") not in (
-            "linear",
-            "polynomial",
-            "exponential",
-            "logarithmic",
-            "power",
-            "gaussian",
-            "custom",
-        ):
+        if item.get("name") not in (*MODEL_NAMES, "custom"):
             raise ValueError("Unknown instance family.")
         if not isinstance(item.get("label", ""), str) or len(item.get("label", "")) > 80:
             raise ValueError("Model labels must be at most 80 characters.")
@@ -82,7 +74,7 @@ def candidates(request):
             fallback = (
                 custom_name.strip()[:80]
                 if item["name"] == "custom" and isinstance(custom_name, str) and custom_name.strip()
-                else f"{item['name']} variant {index + 1}"
+                else f"{MODEL_LABELS.get(item['name'], item['name'])} variant {index + 1}"
             )
             entries.append(item | {"label": item.get("label", "").strip() or fallback})
     return entries

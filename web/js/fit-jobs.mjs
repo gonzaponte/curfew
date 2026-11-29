@@ -1,3 +1,4 @@
+import { modelLabel } from "./model-labels.mjs";
 import { FitCache } from "./fit-cache.mjs";
 import { CancelledError } from "./worker-pool.mjs";
 
@@ -19,7 +20,8 @@ export function candidateRequests(request) {
     ...models.map((name) => ({
       id: name,
       name,
-      label: name === "custom" ? custom?.name?.trim() || "custom" : name,
+      label:
+        name === "custom" ? custom?.name?.trim() || "custom" : modelLabel(name),
       degree,
       custom: custom || {},
     })),
@@ -30,7 +32,7 @@ export function candidateRequests(request) {
         label:
           item.label?.trim() ||
           (item.name === "custom" ? item.custom?.name?.trim() : "") ||
-          `${item.name} variant ${instances.indexOf(item) + 1}`,
+          `${modelLabel(item.name)} variant ${instances.indexOf(item) + 1}`,
       })),
   ].map((candidate) => {
     const extra = candidate.id !== candidate.name;

@@ -2,6 +2,7 @@
 
 import numpy as np
 from scipy.linalg import solve_triangular
+from scipy.special import expit
 from scipy.stats import norm, t
 
 from .noise import covariance as noise_covariance
@@ -74,6 +75,40 @@ def model_derivatives(model, x, p):
             return np.column_stack(
                 [term, p[0] * term * q / p[2], p[0] * term * q**2 / p[2], ones]
             ), -p[0] * term * q / p[2]
+        if model.name == "sigmoid":
+            q = (x - p[1]) / p[2]
+            value = expit(q)
+            gradient = p[0] * value * (1 - value) / p[2]
+            return np.column_stack([value, -gradient, -gradient * q, ones]), gradient
+        if model.name == "lorentzian":
+            q = (x - p[1]) / p[2]
+            denominator = 1 + q * q
+            gradient = 2 * p[0] * q / (p[2] * denominator**2)
+            return np.column_stack([1 / denominator, gradient, gradient * q, ones]), -gradient
+        if model.name == "decay":
+            value = np.exp(-x / p[1])
+            return np.column_stack([value, p[0] * value * x / p[1] ** 2, ones]), -p[0] * value / p[
+                1
+            ]
+        if model.name == "saturation":
+            denominator = p[1] + x
+            return np.column_stack([x / denominator, -p[0] * x / denominator**2, ones]), p[0] * p[
+                1
+            ] / denominator**2
+        if model.name == "damped_oscillation":
+            envelope = np.exp(-p[1] * x)
+            angle = 2 * np.pi * p[2] * x + p[3]
+            cosine, sine = np.cos(angle), np.sin(angle)
+            value = p[0] * envelope * cosine
+            return np.column_stack(
+                [
+                    envelope * cosine,
+                    -x * value,
+                    -2 * np.pi * x * p[0] * envelope * sine,
+                    -p[0] * envelope * sine,
+                    ones,
+                ]
+            ), p[0] * envelope * (-p[1] * cosine - 2 * np.pi * p[2] * sine)
     jacobian = derivative(lambda values: model.evaluate(x, values), p)
     step = np.cbrt(np.finfo(float).eps) * np.maximum(np.abs(x), 1.0)
     previous = None

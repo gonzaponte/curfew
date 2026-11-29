@@ -5,7 +5,7 @@ being developed for researchers, engineers, scientists, and students.
 
 ## Current status
 
-Paste X/Y data or upload CSV, fit six model families or custom expressions,
+Paste X/Y data or upload CSV, fit eleven model families or custom expressions,
 explore curves, compare diagnostics, and export parameters and fitted values. All computation runs locally in the browser through Pyodide.
 
 Run `just serve` inside the Nix development shell, then open
@@ -54,6 +54,10 @@ points for each model instance. Huber and soft-L1 losses report their minimized
 cost separately from raw χ²; bootstrap supplies noise-model-dependent intervals.
 The Data tab also accepts positive-definite within-axis covariance matrices
 (up to 500 observations).
+
+Physical candidates include sigmoid transitions, Lorentzian peaks, exponential
+decay, saturation and damped oscillation. Each has domain restrictions and
+physical parameter bounds; see [model formulas and applications](docs/fitting-methods.md#physical-process-models).
 
 **Suggest models** offers up to five candidates that pass held-out screening,
 parameter-identification checks and a constant-baseline comparison. Review fold

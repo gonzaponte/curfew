@@ -566,6 +566,82 @@ try {
       await page.locator("#custom-name").click();
       assert.equal(await expressionHelp.isVisible(), false);
       assert.deepEqual(errors, []);
+      // Each physical candidate fits automatically and exposes its own parameters.
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      for (const [family, curve, parameter] of [
+        ["sigmoid", (x) => 0.3 + 4 / (1 + Math.exp(-(x - 4) / 0.6)), "width"],
+        ["lorentzian", (x) => 0.3 + 3 / (1 + ((x - 4) / 0.7) ** 2), "gamma"],
+        ["decay", (x) => 0.3 + 4 * Math.exp(-x / 2), "tau"],
+        ["saturation", (x) => 0.3 + (4 * x) / (1.5 + x), "half_saturation"],
+        [
+          "damped_oscillation",
+          (x) =>
+            0.4 +
+            3 * Math.exp(-0.2 * x) * Math.cos(2 * Math.PI * 0.7 * x + 0.3),
+          "frequency",
+        ],
+      ]) {
+        const text =
+          "X Y\n" +
+          Array.from({ length: 80 }, (_, i) => {
+            const x = (i * 10) / 79;
+            return `${x} ${curve(x)}`;
+          }).join("\n");
+        await page.evaluate(
+          async ({ family, text }) => {
+            const { restoreInstances } = await import("./js/instances.mjs");
+            const { restoreOptions } = await import("./js/configuration.mjs");
+            restoreInstances([]);
+            restoreOptions({});
+            document
+              .querySelectorAll("#models input[type=checkbox]")
+              .forEach((el) => {
+                el.checked = el.value === family;
+              });
+            for (const [id, value] of Object.entries({
+              data: text,
+              format: "table",
+              uncertainties: "none",
+              "config-model": family,
+            }))
+              document.getElementById(id).value = value;
+            document.getElementById("header").checked = true;
+            document.getElementById("use-covariance").checked = false;
+            document.getElementById("custom-fields").hidden = true;
+            document
+              .getElementById("config-model")
+              .dispatchEvent(new Event("change"));
+            document
+              .getElementById("data")
+              .dispatchEvent(new Event("input", { bubbles: true }));
+          },
+          { family, text },
+        );
+        await page.waitForFunction(
+          (family) =>
+            document.querySelector(`.result[data-model="${family}"] .exports`),
+          family,
+          { timeout: 90_000 },
+        );
+        assert.equal(await page.locator(".result").count(), 1);
+        assert(
+          (
+            await page
+              .locator(`.result[data-model="${family}"] .parameters`)
+              .textContent()
+          ).includes(parameter),
+        );
+        assert(
+          await page
+            .locator(`#parameter-controls [data-parameter="${parameter}"]`)
+            .count(),
+        );
+      }
+      await page.screenshot({
+        path: `.cache/screenshots/${name}-physical-models.png`,
+        fullPage: true,
+      });
+      assert.deepEqual(errors, []);
       await context.close();
     } finally {
       await browser.close();

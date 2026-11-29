@@ -157,7 +157,7 @@ Gaussian width remains positive. Named options work for custom and built-in
 models and all uncertainty modes. Settings are per candidate instance and apply to the current dataset. Additional
 candidates allow several polynomial degrees or distinct custom expressions at
 once, each with its own starts, loss, bounds, fixed values and optional label.
-Up to 20 additional instances can accompany the seven family selections.
+Up to 20 additional instances can accompany the twelve family selections.
 
 Choose one to eight deterministic starting points. Each is independently fitted;
 the converged result with lowest selected objective is retained, failed starts remain recorded,
@@ -181,7 +181,7 @@ result = fit(
 
 ## Model suggestions
 
-Suggestions screen the six built-in families, using degree two for polynomial.
+Suggestions screen the eleven built-in families, using degree two for polynomial.
 Custom expressions and high-degree polynomial searches remain manual. At least
 nine observations and six distinct X values are required. Constant Y returns
 guidance to use a constant custom function rather than a family ranking.
@@ -299,3 +299,40 @@ with correlated errors and therefore depend on the whitening basis/observation
 order; this is not a rotation-invariant multivariate robust estimator.
 
 Reference: [SciPy robust least squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html).
+
+
+## Physical-process models
+
+The candidate list and additional-instance templates include five extra families.
+These are phenomenological models: a good fit alone does not establish the
+underlying physical mechanism. Amplitudes are changes/peak heights, not areas.
+
+| Candidate | Formula | Applications and parameter meaning |
+| --- | --- | --- |
+| Sigmoid | `b + A*expit((x-c)/w)` | Smooth transitions and thermal occupancy (with a signed amplitude); `c` is the midpoint, `w > 0` is the transition scale. Both plateau directions are supported. |
+| Lorentzian | `b + A/(1+((x-c)/gamma)**2)` | Isolated spectral lines and resonance peaks near resonance; `gamma > 0` is the half width at half maximum, so FWHM is `2*gamma`. Signed amplitude allows dips. |
+| Exponential decay | `b + A*exp(-x/tau)` | First-order relaxation, radioactive decay with background, and discharge signals; `tau > 0` is the time constant. Negative amplitude describes recovery toward the baseline. |
+| Saturation | `b + A*x/(K+x)` | Langmuir adsorption or Michaelis–Menten responses; `K > 0` is the half-saturation X and `x >= 0`. |
+| Damped oscillation | `b + A*exp(-g*x)*cos(2*pi*f*x+phase)` | Underdamped ring-down signals; `g >= 0`, `f > 0` in cycles per X unit, phase in radians, `A >= 0`. |
+
+Python IDs are `sigmoid`, `lorentzian`, `decay`, `saturation`, and
+`damped_oscillation`. Full parameter names appear in the controls and exports.
+Decay and oscillation use the entered X origin; for time measurements use elapsed
+time from an appropriate reference. Shift the data origin explicitly when needed.
+They are mathematically defined for negative X, but large backward extrapolation
+can overflow. Saturation constrains latent X nonnegative in both-axis fits.
+
+Starting estimates use edge levels and half-height widths for peaks, endpoint
+plateaus for transitions, and interpolated FFT plus sinusoidal regression for
+ring-down signals. Irregular/duplicate X is supported, but irregular sampling,
+aliasing, insufficient time coverage, overlapping peaks, missing plateaus or
+poorly resolved widths can produce local minima or weak identification. Supply
+starting values or multiple starts when needed. Covariance uses analytic
+parameter/X derivatives; all five families support robust losses, uncertainties,
+profiles, bootstrap and session/export workflows. Model suggestions still show
+at most five candidates and use the existing held-out screening criteria.
+
+References: [SciPy logistic sigmoid](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.expit.html),
+[SciPy Gaussian/Cauchy line profiles](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.voigt_profile.html),
+[OpenStax damped oscillations](https://openstax.org/books/university-physics-volume-1/pages/15-5-damped-oscillations),
+[IUPAC adsorption terminology](https://goldbook.iupac.org/terms/view/AT00165).

@@ -42,6 +42,22 @@
               ><input type="checkbox" value="logarithmic" />Logarithmic</label
             ><label><input type="checkbox" value="power" />Power law</label
             ><label><input type="checkbox" value="gaussian" />Gaussian</label>
+            <label title="Lorentzian spectral line or resonance peak"
+              ><input type="checkbox" value="lorentzian" />Lorentzian</label
+            >
+            <label title="Logistic transition between two plateaus"
+              ><input type="checkbox" value="sigmoid" />Sigmoid</label
+            >
+            <label title="First-order relaxation with a fitted baseline"
+              ><input type="checkbox" value="decay" />Exp. decay</label
+            >
+            <label title="Langmuir adsorption or Michaelis–Menten saturation"
+              ><input type="checkbox" value="saturation" />Saturation</label
+            >
+            <label title="Exponentially damped harmonic motion"
+              ><input type="checkbox" value="damped_oscillation" />Damped
+              oscillation</label
+            >
             <div class="model-row polynomial-row">
               <label
                 ><input type="checkbox" value="polynomial" />Polynomial</label
@@ -187,6 +203,11 @@ a * exp(b*x) + c</textarea>
                 <option value="logarithmic">Logarithmic</option>
                 <option value="power">Power law</option>
                 <option value="gaussian">Gaussian</option>
+                <option value="sigmoid">Sigmoid</option>
+                <option value="lorentzian">Lorentzian</option>
+                <option value="decay">Exponential decay</option>
+                <option value="saturation">Saturation</option>
+                <option value="damped_oscillation">Damped oscillation</option>
                 <option value="custom">Custom</option>
               </select></label
             ><button id="add-instance" type="button">Add candidate</button>
@@ -202,6 +223,11 @@ a * exp(b*x) + c</textarea>
                 <option value="logarithmic">Logarithmic</option>
                 <option value="power">Power law</option>
                 <option value="gaussian">Gaussian</option>
+                <option value="sigmoid">Sigmoid</option>
+                <option value="lorentzian">Lorentzian</option>
+                <option value="decay">Exponential decay</option>
+                <option value="saturation">Saturation</option>
+                <option value="damped_oscillation">Damped oscillation</option>
                 <option value="custom">Custom</option>
               </select></label
             >

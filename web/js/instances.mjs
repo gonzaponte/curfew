@@ -1,3 +1,4 @@
+import { modelLabel } from "./model-labels.mjs";
 let items = [];
 export function getInstances() {
   return structuredClone(items);
@@ -30,7 +31,8 @@ function render() {
   items.forEach((item, index) => {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = item.label || `${item.name} variant ${index + 1}`;
+    summary.textContent =
+      item.label || `${modelLabel(item.name)} variant ${index + 1}`;
     details.append(summary);
     const enabled = document.createElement("input");
     enabled.type = "checkbox";
@@ -45,7 +47,8 @@ function render() {
     details.append(
       input("Candidate name (optional)", item.label || "", (value) => {
         item.label = value.slice(0, 80);
-        summary.textContent = item.label || `${item.name} variant ${index + 1}`;
+        summary.textContent =
+          item.label || `${modelLabel(item.name)} variant ${index + 1}`;
       }),
     );
     if (item.name === "polynomial")

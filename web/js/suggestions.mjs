@@ -1,3 +1,4 @@
+import { modelLabel } from "./model-labels.mjs";
 function node(tag, text, className = "") {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -28,7 +29,9 @@ export function renderSuggestions(suggestions, apply) {
       row.append(
         node(
           "strong",
-          item.name === "polynomial" ? "Polynomial (degree 2)" : item.name,
+          item.name === "polynomial"
+            ? "Polynomial (degree 2)"
+            : modelLabel(item.name),
         ),
         node(
           "span",
