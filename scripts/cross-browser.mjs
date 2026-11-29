@@ -96,6 +96,19 @@ try {
       };
       await complete();
       assert.equal(await page.locator(".result").count(), 2);
+      await page.locator("#tab-diagnostics").click();
+      await page.waitForFunction(
+        () =>
+          document
+            .getElementById("residual-plot")
+            .data?.filter((trace) => trace.type !== "histogram").length === 2,
+      );
+      await mkdir(".cache/screenshots", { recursive: true });
+      await page.screenshot({
+        path: `.cache/screenshots/${name}-multiple-residuals.png`,
+        fullPage: true,
+      });
+      await page.locator("#tab-fit").click();
       // User selections/additions run automatically; unrelated completed fits are retained.
       const requestCount = () =>
         page.evaluate(
@@ -250,6 +263,30 @@ try {
           .count(),
         4,
       );
+      await page.locator("#tab-diagnostics").click();
+      await page.waitForFunction(
+        () =>
+          document
+            .getElementById("residual-plot")
+            .data?.filter((trace) => trace.type !== "histogram").length === 4,
+      );
+      const variants = await page.evaluate(() =>
+        document
+          .getElementById("residual-plot")
+          .data.filter(
+            (trace) =>
+              trace.type !== "histogram" &&
+              trace.meta.modelId.startsWith("candidate-degree-"),
+          )
+          .map((trace) => ({
+            color: trace.marker.color,
+            symbol: trace.marker.symbol,
+          })),
+      );
+      assert.equal(variants.length, 2);
+      assert.equal(variants[0].color, variants[1].color);
+      assert(variants.every((trace) => trace.symbol === "diamond"));
+      await page.locator("#tab-fit").click();
       // Switch to known uncertainties, a linear custom expression and a dense covariance.
       await page.evaluate(async () => {
         const { restoreInstances } = await import("./js/instances.mjs");
@@ -412,9 +449,39 @@ try {
         }
       };
       await page.locator("#diagnostic-mode").selectOption("vertical");
-      await checkProjection(1);
+      await checkProjection(2);
       await page.locator("#diagnostic-mode").selectOption("normalized");
+      await checkProjection(2);
+      const colors = await page.evaluate(() => ({
+        fit: document
+          .getElementById("plot")
+          .data.filter((trace) => trace.mode === "lines")
+          .map((trace) => trace.line.color)
+          .sort(),
+        residuals: document
+          .getElementById("residual-plot")
+          .data.filter((trace) => trace.type !== "histogram")
+          .map((trace) => trace.marker.color)
+          .sort(),
+      }));
+      assert.deepEqual(colors.fit, colors.residuals);
+      await page.locator("#diagnostic-model").selectOption("custom");
+      await checkProjection(2);
+      await page.locator("#diagnostic-model").selectOption("linear");
+      await page.locator("#custom-enabled").uncheck();
       await checkProjection(1);
+      assert.equal(
+        await page.evaluate(
+          () =>
+            document
+              .getElementById("plot")
+              .data.filter((trace) => trace.mode === "lines").length,
+        ),
+        1,
+      );
+      await page.locator("#custom-enabled").check();
+      await checkProjection(2);
+
       await page.evaluate(async () => {
         await Plotly.relayout("residual-plot", { "yaxis.range": [-1, 1] });
       });
@@ -534,7 +601,8 @@ try {
           }
         setDiagnostics(data);
       }, saved.results);
-      await checkProjection(2);
+      await page.locator("#diagnostic-mode").selectOption("joint");
+      await checkProjection(4);
       await page.screenshot({
         path: `.cache/screenshots/${name}-residual-projection.png`,
         fullPage: true,

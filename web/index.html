@@ -547,8 +547,13 @@ a * exp(b*x) + c</textarea>
             hidden
           >
             <h2>Residual diagnostics</h2>
+            <p class="hint">
+              Use Candidate models to select curves in both Fit and Diagnostics.
+              Colors match across tabs.
+            </p>
             <div class="pair">
-              <label>Model<select id="diagnostic-model"></select></label
+              <label
+                >Parameter details<select id="diagnostic-model"></select></label
               ><label
                 >Residual type<select id="diagnostic-mode">
                   <option value="vertical">Vertical residuals</option>
@@ -607,7 +612,7 @@ a * exp(b*x) + c</textarea>
                 </div>
                 <button id="run-bootstrap">Bootstrap parameters</button>
                 <p class="hint">
-                  Uses the selected Diagnostics model. These jobs refit
+                  Uses the Parameter details selection. These jobs refit
                   repeatedly and can be cancelled. Profile thresholds and
                   parametric bootstrap intervals rely on noise-model
                   assumptions.

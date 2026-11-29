@@ -4,6 +4,11 @@ let observer;
 let plotQueue = Promise.resolve();
 let plotRevision = 0;
 export function setDiagnostics(data) {
+  if (!data)
+    document.getElementById("diagnostic-note").textContent =
+      "No completed fits to display. Select candidate models or wait for their fits.";
+  const previous = current;
+  const previousMode = document.getElementById("diagnostic-mode").value;
   current = data;
   document.getElementById("inference").replaceChildren();
   const selector = document.getElementById("diagnostic-model");
@@ -15,11 +20,17 @@ export function setDiagnostics(data) {
     option.textContent = result.label || result.name;
     selector.append(option);
   }
-  document.getElementById("diagnostic-mode").value = data?.sigma_x
-    ? "joint"
-    : data?.sigma_y
-      ? "normalized"
-      : "vertical";
+  const available =
+    previousMode === "vertical" ||
+    (previousMode === "normalized" ? data?.sigma_y : data?.sigma_x);
+  document.getElementById("diagnostic-mode").value =
+    previous && data && available
+      ? previousMode
+      : data?.sigma_x
+        ? "joint"
+        : data?.sigma_y
+          ? "normalized"
+          : "vertical";
   drawDiagnostics();
 }
 export function drawDiagnostics() {
@@ -51,12 +62,10 @@ export function drawDiagnostics() {
       (item.id || item.name) ===
       document.getElementById("diagnostic-model").value,
   );
-  if (!result) return;
   const mode = document.getElementById("diagnostic-mode").value;
-  const d = result.diagnostics;
   const root = document.getElementById("inference");
   root.replaceChildren();
-  const inference = result.inference;
+  const inference = result?.inference;
   if (inference) {
     if (result.start_diagnostics?.length > 1) {
       const detail = document.createElement("details");
@@ -126,52 +135,76 @@ export function drawDiagnostics() {
     }
   }
   const theme = plotTheme();
-  const correlated = !!d.correlated;
-  let traces = [],
-    label = "Y − fitted Y";
-  if (mode === "joint") {
-    label = "Normalized corrections";
-    if (d.x_correction)
+  const models = current.results.filter(
+    (item) => !item.error && item.diagnostics,
+  );
+  const correlated = models.some((item) => item.diagnostics.correlated);
+  const traces = [];
+  const label =
+    mode === "joint"
+      ? correlated
+        ? "Whitened corrections"
+        : "Normalized corrections"
+      : mode === "normalized"
+        ? correlated
+          ? "Whitened Y residual"
+          : "(Y − f(X)) / σy"
+        : "Y − f(X)";
+  for (const model of models) {
+    const id = model.id || model.name;
+    const variant = id !== model.name;
+    const name = (model.label || model.name)
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+    const add = (values, component) => {
+      if (!values?.length) return;
       traces.push({
         x: current.x,
-        y: d.x_correction,
-        name: correlated ? "Whitened X correction" : "(adjusted X − X) / σx",
+        y: values,
+        name: mode === "joint" ? `${name} · ${component.toUpperCase()}` : name,
+        legendgroup: `${id}-${component}`,
+        meta: { modelId: id, component },
         mode: "markers",
-        marker: { color: theme.color("model-linear") },
-      });
-    if (d.y_correction)
-      traces.push({
-        x: current.x,
-        y: d.y_correction,
-        name: correlated ? "Whitened Y correction" : "(f(adjusted X) − Y) / σy",
-        mode: "markers",
-        marker: { color: theme.color("warning") },
-      });
-  } else {
-    const values = mode === "normalized" ? d.normalized : d.vertical;
-    label = mode === "normalized" ? "(Y − f(X)) / σy" : "Y − f(X)";
-    if (values)
-      traces = [
-        {
-          x: current.x,
-          y: values,
-          name: label,
-          mode: "markers",
-          marker: { color: theme.color("accent"), size: 7 },
+        marker: {
+          color: theme.model(model.name),
+          size: 7,
+          symbol:
+            component === "x"
+              ? variant
+                ? "diamond-open"
+                : "circle-open"
+              : variant
+                ? "diamond"
+                : "circle",
         },
-      ];
+      });
+    };
+    if (mode === "joint") {
+      add(model.diagnostics.x_correction, "x");
+      add(model.diagnostics.y_correction, "y");
+    } else
+      add(
+        mode === "normalized"
+          ? model.diagnostics.normalized
+          : model.diagnostics.vertical,
+        "residual",
+      );
   }
-  document.getElementById("diagnostic-note").textContent = correlated
-    ? "Cholesky-whitened components mix observations in input order. Their joint sum of squares equals generalized χ² for ordinary least squares."
-    : traces.length
-      ? mode === "joint"
-        ? "For X/Y fits, the sum of squares of both correction components equals minimized χ²."
-        : "Vertical residuals are evaluated at observed X. For X/Y fits these are not the minimized joint residuals."
-      : "This diagnostic needs measurement uncertainties.";
+  document.getElementById("diagnostic-note").textContent = !models.length
+    ? "No completed fits to display. Select candidates or wait for their fits."
+    : correlated
+      ? "Cholesky-whitened components mix observations in input order. Their joint sum of squares equals generalized χ² for ordinary least squares."
+      : traces.length
+        ? mode === "joint"
+          ? "For each ordinary least-squares X/Y fit, squared correction components sum to χ²."
+          : "Vertical residuals are evaluated at observed X. For X/Y fits these are not the minimized joint residuals."
+        : "This diagnostic needs measurement uncertainties.";
+  if (mode === "joint" && traces.length)
+    document.getElementById("diagnostic-note").textContent +=
+      " Open markers and hatched histograms show X; filled markers show Y.";
   // Project each displayed component onto the same residual axis. Keeping one
   // Y axis makes zooming/panning align the scatter and histogram automatically.
-  const histograms = traces.map((trace, index) => {
-    trace.legendgroup = `residual-${index}`;
+  const histograms = traces.map((trace) => {
     return {
       type: "histogram",
       orientation: "h",
@@ -184,7 +217,10 @@ export function drawDiagnostics() {
       bingroup: "residual-projection",
       nbinsy: 20,
       histfunc: "count",
-      marker: { color: trace.marker.color },
+      marker: {
+        color: trace.marker.color,
+        pattern: { shape: trace.meta.component === "x" ? "/" : "" },
+      },
       opacity: traces.length > 1 ? 0.55 : 0.8,
       hovertemplate:
         "Residual: %{y}<br>Count: %{x}<extra>%{fullData.name}</extra>",

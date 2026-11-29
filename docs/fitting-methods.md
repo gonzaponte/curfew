@@ -111,6 +111,13 @@ and [least_squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.o
 ## Residual diagnostics and local inference
 
 The Diagnostics tab separates residual inspection from the fit comparison.
+All successful models selected with the shared Candidate models checkboxes
+appear together, using the same colors as the Fit tab. Parameter details selects
+only the model for the uncertainty table, profiles and bootstrap; it does not
+filter the residual overlay. X corrections use open markers and hatched
+histograms, Y corrections filled markers, with both components in their model's
+color. Additional instances retain their labels and use diamond markers.
+
 A horizontal count histogram beside the residual scatter shares its residual
 axis, so vertical zoom/pan stays aligned. It uses the currently displayed
 residuals, including normalized or whitened components. X/Y corrections have
