@@ -1,3 +1,4 @@
+import { plotTheme } from "./theme.mjs";
 let current;
 export function setDiagnostics(data) {
   current = data;
@@ -104,6 +105,7 @@ export function drawDiagnostics() {
       root.append(details);
     }
   }
+  const theme = plotTheme();
   const correlated = !!d.correlated;
   let traces = [],
     label = "Y − fitted Y";
@@ -115,7 +117,7 @@ export function drawDiagnostics() {
         y: d.x_correction,
         name: correlated ? "Whitened X correction" : "(adjusted X − X) / σx",
         mode: "markers",
-        marker: { color: "#67d5ee" },
+        marker: { color: theme.color("model-linear") },
       });
     if (d.y_correction)
       traces.push({
@@ -123,7 +125,7 @@ export function drawDiagnostics() {
         y: d.y_correction,
         name: correlated ? "Whitened Y correction" : "(f(adjusted X) − Y) / σy",
         mode: "markers",
-        marker: { color: "#f4bb72" },
+        marker: { color: theme.color("warning") },
       });
   } else {
     const values = mode === "normalized" ? d.normalized : d.vertical;
@@ -135,7 +137,7 @@ export function drawDiagnostics() {
           y: values,
           name: label,
           mode: "markers",
-          marker: { color: "#b5ed80", size: 7 },
+          marker: { color: theme.color("accent"), size: 7 },
         },
       ];
   }
@@ -150,15 +152,16 @@ export function drawDiagnostics() {
     plot,
     traces,
     {
-      paper_bgcolor: "#111925",
-      plot_bgcolor: "#111925",
-      font: { color: "#a3b2c7" },
+      paper_bgcolor: theme.color("surface"),
+      plot_bgcolor: theme.color("surface"),
+      font: { color: theme.color("muted") },
+      hoverlabel: theme.hoverlabel,
       margin: { t: 30, l: 65, r: 20, b: 55 },
-      xaxis: { title: { text: "Observed X" }, gridcolor: "#293649" },
+      xaxis: { title: { text: "Observed X" }, gridcolor: theme.color("grid") },
       yaxis: {
         title: { text: label },
-        gridcolor: "#293649",
-        zerolinecolor: "#b5ed80",
+        gridcolor: theme.color("grid"),
+        zerolinecolor: theme.color("accent"),
         zerolinewidth: 1,
       },
       legend: { orientation: "h", y: 1.15 },

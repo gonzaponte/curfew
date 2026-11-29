@@ -1,3 +1,4 @@
+import { plotTheme } from "./theme.mjs";
 let observer;
 export function draw(x, y, curves = [], uncertainties = {}) {
   if (!observer) {
@@ -19,9 +20,8 @@ export function draw(x, y, curves = [], uncertainties = {}) {
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
   };
-  const style = getComputedStyle(document.documentElement);
-  const color = (name) =>
-    style.getPropertyValue(`--model-${name}`).trim() || "#b5ed80";
+  const theme = plotTheme();
+  const color = theme.model;
   const bandMode = document.getElementById("band-mode")?.value || "none";
   const bandTraces = curves.flatMap((c) => {
     const lower = c.inference?.bands?.[`${bandMode}_lower`],
@@ -62,7 +62,7 @@ export function draw(x, y, curves = [], uncertainties = {}) {
           type: "data",
           array: uncertainties.sigma_x || [],
           visible: !!uncertainties.sigma_x,
-          color: "#8d9db4",
+          color: theme.color("muted"),
           thickness: 1,
           width: 3,
         },
@@ -70,14 +70,14 @@ export function draw(x, y, curves = [], uncertainties = {}) {
           type: "data",
           array: uncertainties.sigma_y || [],
           visible: !!uncertainties.sigma_y,
-          color: "#8d9db4",
+          color: theme.color("muted"),
           thickness: 1,
           width: 3,
         },
         marker: {
-          color: "#e5edf7",
+          color: theme.color("text"),
           size: 7,
-          line: { color: "#111925", width: 1.5 },
+          line: { color: theme.color("surface"), width: 1.5 },
         },
       },
       ...curves.map((c) => ({
@@ -94,27 +94,23 @@ export function draw(x, y, curves = [], uncertainties = {}) {
     ],
     {
       margin: { t: 20, r: 20, b: 55, l: 60 },
-      paper_bgcolor: "#111925",
+      paper_bgcolor: theme.color("surface"),
       font: {
-        color: "#a3b2c7",
+        color: theme.color("muted"),
         family: "Inter, system-ui, sans-serif",
         size: 12,
       },
-      hoverlabel: {
-        bgcolor: "#1a2636",
-        bordercolor: "#536783",
-        font: { color: "#e5edf7" },
-      },
-      plot_bgcolor: "#111925",
+      hoverlabel: theme.hoverlabel,
+      plot_bgcolor: theme.color("surface"),
       xaxis: {
         title: { text: axisLabel("x") },
-        gridcolor: "#263244",
-        zerolinecolor: "#45546b",
+        gridcolor: theme.color("grid"),
+        zerolinecolor: theme.color("zero"),
       },
       yaxis: {
         title: { text: axisLabel("y") },
-        gridcolor: "#263244",
-        zerolinecolor: "#45546b",
+        gridcolor: theme.color("grid"),
+        zerolinecolor: theme.color("zero"),
       },
       legend: { orientation: "h", y: 1.12 },
       hovermode: "closest",

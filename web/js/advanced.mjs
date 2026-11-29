@@ -1,3 +1,4 @@
+import { plotTheme } from "./theme.mjs";
 let current;
 export function setAdvanced(data) {
   current = data;
@@ -85,6 +86,7 @@ function renderAnalysis(analysis) {
     plot.style.height = "300px";
     section.append(plot);
     root.append(section);
+    const theme = plotTheme();
     Plotly.newPlot(
       plot,
       [
@@ -93,16 +95,25 @@ function renderAnalysis(analysis) {
           y: analysis.points.map((p) => p.statistic),
           mode: "lines+markers",
           name: analysis.statistic_label,
-          line: { color: "#b5ed80" },
+          line: { color: theme.color("accent") },
         },
       ],
       {
-        paper_bgcolor: "#111925",
-        plot_bgcolor: "#111925",
-        font: { color: "#a3b2c7" },
+        paper_bgcolor: theme.color("surface"),
+        plot_bgcolor: theme.color("surface"),
+        font: { color: theme.color("muted") },
         margin: { t: 20, l: 55, b: 45, r: 15 },
-        xaxis: { title: { text: analysis.parameter } },
-        yaxis: { title: { text: analysis.statistic_label } },
+        hoverlabel: theme.hoverlabel,
+        xaxis: {
+          title: { text: analysis.parameter },
+          gridcolor: theme.color("grid"),
+          zerolinecolor: theme.color("zero"),
+        },
+        yaxis: {
+          title: { text: analysis.statistic_label },
+          gridcolor: theme.color("grid"),
+          zerolinecolor: theme.color("zero"),
+        },
         shapes: [
           {
             type: "line",
@@ -111,7 +122,7 @@ function renderAnalysis(analysis) {
             x1: 1,
             y0: analysis.threshold,
             y1: analysis.threshold,
-            line: { color: "#f4bb72", dash: "dash" },
+            line: { color: theme.color("warning"), dash: "dash" },
           },
         ],
       },
