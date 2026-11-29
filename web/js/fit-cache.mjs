@@ -1,4 +1,4 @@
-// In-memory only. Never persist data; cancelling the worker clears this cache.
+// In-memory only. Never persist data; reloading clears this bounded cache.
 export class FitCache {
   constructor(limit = 8_000_000) {
     this.limit = limit;

@@ -1,5 +1,3 @@
-import { FitCache } from "./fit-cache.mjs";
-const cache = new FitCache();
 const runtimeURL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 let runtime;
 try {
@@ -42,12 +40,6 @@ try {
 }
 self.onmessage = async ({ data }) => {
   try {
-    const key = cache.key(data);
-    const cached = cache.get(key);
-    if (cached) {
-      postMessage({ type: "result", result: { ...cached, cached: true } });
-      return;
-    }
     runtime.globals.set("request_json", JSON.stringify(data));
     runtime.globals.set("report_progress", (done, total, message) =>
       postMessage({ type: "progress", done, total, message }),
@@ -56,7 +48,6 @@ self.onmessage = async ({ data }) => {
       "run(request_json, report_progress)",
     );
     const parsed = JSON.parse(result);
-    cache.set(key, parsed);
     postMessage({ type: "result", result: parsed });
   } catch (error) {
     postMessage({

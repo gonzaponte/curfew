@@ -81,3 +81,15 @@ test("malformed archived analyses are rejected before rendering", async () => {
   };
   await assert.rejects(createSession(settings, results), /analysis model/);
 });
+
+test("automatic fitting preference is optional and validated", async () => {
+  const manual = structuredClone(settings);
+  manual.auto_fit = false;
+  const session = await createSession(manual, null);
+  assert.equal(
+    (await readSession(JSON.stringify(session))).settings.auto_fit,
+    false,
+  );
+  manual.auto_fit = "yes";
+  await assert.rejects(createSession(manual, null), /automatic fitting/);
+});

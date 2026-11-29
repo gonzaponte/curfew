@@ -111,6 +111,8 @@ try {
     await evaluate('document.getElementById("plot").data.length'),
     3,
   );
+  // Retain explicit-run coverage alongside the separate automatic acceptance suite.
+  await evaluate('document.getElementById("auto-fit").click()');
   await evaluate(
     'document.querySelectorAll(".exports button")[0].click();document.querySelectorAll(".exports button")[1].click();document.querySelectorAll(".exports button")[2].click()',
   );

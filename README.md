@@ -10,7 +10,13 @@ explore curves, compare diagnostics, and export parameters and fitted values. Al
 
 Run `just serve` inside the Nix development shell, then open
 http://localhost:8000. Load the example, choose candidate models and select
-**Run fit**. First load downloads the scientific runtime and may take a minute.
+**Run fit**. **Fit automatically** is on by default: selecting or adding a model
+starts its fit in a background worker and updates the plot as it finishes.
+Editing data, formulas or parameters triggers a short debounced refit. Up to two
+fits run concurrently; inputs stay editable. Cancel one fit from its status row,
+or use **Cancel all**. Completed curves remain visible. Turn automatic fitting
+off to run only when requested. First load downloads the scientific runtime
+and may take a minute.
 The example is fitted automatically. Use CSV header names or zero-based indices
 to select columns. Correct invalid rows before fitting. Review equations,
 parameters and diagnostics; no model is automatically declared the winner.
@@ -24,7 +30,7 @@ candidates let you compare several expressions or polynomial degrees with
 independent names and settings. Use `**` for powers, `log` for natural logarithms, and `x` as
 the independent variable. See [custom function syntax](docs/fitting-methods.md#custom-functions).
 
-Select **Measurement uncertainties (1σ)** to choose no uncertainties, Y only,
+Select **Uncertainty columns (1σ)** to choose no uncertainties, Y only,
 or X and Y. For pasted tables, use columns `X Y σy` or `X Y σx σy` respectively.
 For CSV files, choose uncertainty columns by index or header name. Standard
 deviations must be finite and strictly positive. The plot displays error bars;

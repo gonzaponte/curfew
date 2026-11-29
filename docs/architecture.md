@@ -5,8 +5,8 @@ modules. `src/curfew/` is independently importable Python. `scripts/build.py`
 copies both into `dist/`, putting Python modules under `python/curfew/`.
 No frontend bundler or server framework is required.
 
-The main thread owns inputs, plotting, results and downloads. A module worker
-loads pinned Pyodide 314.0.8 from jsDelivr and its NumPy/SciPy packages, fetches
+The main thread owns inputs, plotting, results and downloads. A bounded pool of
+module workers loads pinned Pyodide 314.0.8 from jsDelivr and its NumPy/SciPy packages, fetches
 our Python files with relative URLs, and installs them into an in-memory
 filesystem. Requests are JSON containing decoded data, header/column settings,
 uncertainty mode/column settings, model names, polynomial degree and an optional
@@ -24,16 +24,37 @@ interpreter in `custom.py`; the worker loads this module with the rest of the
 engine. No numerical fitting or metrics are
 implemented in JavaScript; exported residuals are computed by the Python engine.
 
-Input is disabled during fitting. Cancel terminates the worker and starts a
-fresh runtime. Input changes clear results/exports and plots to avoid stale
-scientific conclusions. Failed models remain visible alongside successful fits.
-Fatal initialization errors permit retry. The worker keeps computation off the
-UI thread; nonlinear evaluation counts are bounded. Progress messages cover
-model fits, screening, profiles and bootstrap. An in-memory worker cache reuses
-unchanged complete fits, bounded by 16 entries and an approximate 8 MB budget;
-analysis controls do not change the fitting key. No stochastic analysis is
-cached. Editing numerical inputs changes the cache key; cancellation/reload
-clears the cache.
+Inputs remain editable during fitting. Automatic fitting is enabled by default:
+selection/addition schedules a candidate immediately; text, data and parameter
+edits debounce for 350 ms. Turning it off restores explicit Run fit operation.
+The pool uses up to two Web Workers (one on a reported single-core device),
+loading an independent Python runtime in each. Requests queue once the pool is
+full. Each candidate is a separate fit request; preview, screening and advanced
+inference also use the same bounded pool. NumPy/SciPy stay inside the workers.
+
+`fit-jobs.mjs` reconciles stable candidate IDs and request keys. Adding or editing
+one candidate preserves unrelated completed/running fits. Completed results
+update the plot independently, retaining selection order. A changed data/noise
+specification invalidates every affected candidate immediately. Removed and
+superseded jobs are cancelled, and identity checks discard late responses.
+Plotly updates are serialized and checked against the current render revision.
+Inputs with unapplied table edits or invalid parameter settings cannot launch
+fits. Presentation changes redraw without refitting.
+
+Each pending/running fit has a Cancel button; Cancel all also stops scheduled
+work and advanced analysis. Cancelling a running request terminates only its
+worker; queued cancellation removes the request without starting it. Finished
+curves and the in-memory cache survive. Cancelled candidates stay stopped until
+they are edited, deselected/reselected, automatic mode is re-enabled, or Run fit
+is pressed. Missing worker slots are initialized on demand. Startup failures expose retry instead of an
+unbounded automatic retry loop.
+
+Progress covers fits, screening, profiles and bootstrap. A pool-level in-memory
+cache reuses unchanged individual fits across workers, bounded by 16 entries
+and an approximate 8 MB budget. Candidate settings are isolated before keying;
+analysis controls and unrelated candidate settings cannot invalidate a fit.
+No stochastic analysis is cached. Reloading clears the cache. The UI remains
+responsive to input, tab changes and cancellation during Python computation.
 
 Plotly.js 4.1.1 loads from its CDN. Its modebar provides zoom, pan, hover and PNG
 export. Downloads are created as local Blob URLs. Dataset text is never sent to

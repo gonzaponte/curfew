@@ -178,9 +178,9 @@ export function setupConfiguration(provider = () => []) {
   });
   document
     .getElementById("custom-parameters")
-    .addEventListener("change", renderConfiguration);
+    .addEventListener("input", renderConfiguration);
   document
     .getElementById("degree")
-    .addEventListener("change", renderConfiguration);
+    .addEventListener("input", renderConfiguration);
   renderConfiguration();
 }

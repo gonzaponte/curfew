@@ -590,3 +590,25 @@ a:focus-visible {
 .session-controls {
   flex-wrap: wrap;
 }
+
+.auto-fit-control {
+  margin: 16px 0 10px;
+}
+.fit-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.fit-job span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fit-job button {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}

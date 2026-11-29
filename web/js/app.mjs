@@ -1,3 +1,5 @@
+import { WorkerPool, CancelledError } from "./worker-pool.mjs";
+import { FitJobs } from "./fit-jobs.mjs";
 import { setupAdvanced, setAdvanced, receiveAnalysis } from "./advanced.mjs";
 import {
   setupInstances,
@@ -24,37 +26,187 @@ import { renderSuggestions } from "./suggestions.mjs";
 const $ = (id) => document.getElementById(id);
 const sample =
   "X\tY\n0\t2.10\n0.5\t2.63\n1\t3.36\n1.5\t4.18\n2\t5.52\n2.5\t6.88\n3\t8.98\n3.5\t11.39\n4\t14.82\n4.5\t18.78";
-let latestResult;
-let worker,
-  ready = false;
+let latestResult, auxiliary, automaticTimer;
+let ready = false,
+  changesSuspended = true,
+  renderEpoch = 0;
+let plotQueue = Promise.resolve();
+const pool = new WorkerPool({
+  createWorker: () =>
+    new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" }),
+  limit: Math.max(1, Math.min(2, navigator.hardwareConcurrency || 2)),
+  onReady: () => {
+    ready = true;
+    busy();
+  },
+  onError: (error) => {
+    if (!pool.slots.size) {
+      ready = false;
+      busy();
+      status(error.message, true);
+    }
+  },
+});
+const fits = new FitJobs(pool, () => {
+  if (!changesSuspended)
+    refreshFits().catch((error) => status(error.message, true));
+});
 function status(text, error = false) {
   $("status").textContent = text;
   $("status").classList.toggle("error", error);
 }
-function busy(active) {
-  document
-    .querySelectorAll(
-      ".inputs input,.inputs select,.inputs textarea,.inputs button,.analysis-controls input,.analysis-controls select,.analysis-controls button",
-    )
-    .forEach((el) => (el.disabled = active));
-  $("fit").disabled = active || !ready;
-  $("suggest").disabled = active || !ready;
-  $("preview-data").disabled = active || !ready;
+function busy() {
+  $("fit").disabled = !ready && pool.slots.size > 0;
+  $("fit").textContent = ready
+    ? "Run fit"
+    : pool.slots.size
+      ? "Preparing Python…"
+      : "Retry fitting";
+  $("suggest").disabled = !ready || !!auxiliary;
+  $("preview-data").disabled = !ready || !!auxiliary;
+  $("run-profile").disabled = !ready || !!auxiliary;
+  $("run-bootstrap").disabled = !ready || !!auxiliary;
+  const active =
+    !!automaticTimer ||
+    !!auxiliary ||
+    [...fits.entries.values()].some((entry) =>
+      ["queued", "running"].includes(entry.state),
+    );
   $("cancel").disabled = false;
   $("cancel").hidden = !active;
 }
-function invalidate() {
+function plotResult(result) {
+  const epoch = ++renderEpoch;
+  plotQueue = plotQueue
+    .catch(() => {})
+    .then(async () => {
+      if (epoch !== renderEpoch) return;
+      if (!result?.x.length) {
+        if (globalThis.Plotly) Plotly.purge("plot");
+        return;
+      }
+      await draw(
+        result.x,
+        result.y,
+        result.results
+          .filter((r) => !r.error)
+          .map((r) => ({
+            x: r.curve_x,
+            y: r.curve_y,
+            label: r.label || r.name,
+            id: r.id,
+            family: r.name,
+            inference: r.inference,
+          })),
+        { sigma_x: result.sigma_x, sigma_y: result.sigma_y },
+      );
+    });
+  return plotQueue;
+}
+function clearView() {
   latestResult = null;
   setDiagnostics(null);
   setAdvanced(null);
   $("results").replaceChildren();
+  $("count").textContent = "No current fits";
+  plotResult(null);
+}
+function cancelAuxiliary() {
+  const previous = auxiliary;
+  auxiliary = null;
+  previous?.cancel();
+}
+function invalidate({ immediate = false } = {}) {
+  if (changesSuspended) return;
+  clearTimeout(automaticTimer);
+  automaticTimer = null;
+  cancelAuxiliary();
   $("suggestions-panel").hidden = true;
-  $("suggestions").replaceChildren();
-  $("count").textContent = "Run fit to validate observations";
-  if (globalThis.Plotly) Plotly.purge("plot");
-  status(
-    ready ? "Input changed. Run fit to refresh results." : "Loading Python…",
+  if (tableDirty() || $("configuration-error").textContent) {
+    fits.clear();
+    clearView();
+    status(
+      tableDirty()
+        ? "Apply table edits before fitting."
+        : $("configuration-error").textContent,
+      true,
+    );
+    busy();
+    return;
+  }
+  fits.sync(requestSnapshot(), { start: false });
+  if ($("auto-fit").checked)
+    automaticTimer = setTimeout(
+      () => {
+        automaticTimer = null;
+        fits.sync(requestSnapshot());
+        busy();
+      },
+      immediate ? 0 : 350,
+    );
+  busy();
+}
+async function refreshFits() {
+  const entries = [...fits.entries.values()];
+  const list = $("fit-jobs");
+  list.replaceChildren();
+  for (const entry of entries.filter((e) => e.state !== "complete")) {
+    const row = document.createElement("div");
+    row.className = "fit-job";
+    row.dataset.job = entry.id;
+    row.dataset.state = entry.state;
+    const label = document.createElement("span");
+    label.textContent = `${entry.label} · ${entry.state === "waiting" ? "waiting for fit" : entry.state}`;
+    row.append(label);
+    if (["waiting", "queued", "running"].includes(entry.state)) {
+      const button = document.createElement("button");
+      button.textContent = "Cancel";
+      button.setAttribute("aria-label", `Cancel ${entry.label} fit`);
+      button.onclick = () => fits.cancel(entry.id);
+      row.append(button);
+    }
+    list.append(row);
+  }
+  const result = fits.result();
+  // Preserve analyses only for candidates whose fitted result did not change.
+  if (result && latestResult?.analyses)
+    result.analyses = Object.fromEntries(
+      result.results
+        .filter(
+          (item) =>
+            latestResult.results.includes(item) &&
+            latestResult.analyses[item.id || item.name],
+        )
+        .map((item) => [
+          item.id || item.name,
+          latestResult.analyses[item.id || item.name],
+        ]),
+    );
+  const drawing = result ? displayResult(result) : (clearView(), plotQueue);
+  const epoch = renderEpoch;
+  await drawing;
+  if (epoch !== renderEpoch || auxiliary || changesSuspended) return;
+  const active = entries.filter((e) =>
+    ["waiting", "queued", "running"].includes(e.state),
   );
+  const complete = entries.filter((e) => e.state === "complete").length;
+  const cancelled = entries.filter((e) => e.state === "cancelled").length;
+  if (active.length)
+    status(
+      `${complete}/${entries.length} fits complete · ${active.filter((e) => e.state === "running").length} running · ${active.filter((e) => e.state !== "running").length} waiting`,
+    );
+  else if (cancelled)
+    status(
+      `Fitting stopped. ${cancelled} cancelled; completed curves retained.`,
+    );
+  else if (entries.length && entries.every((e) => e.state === "failed"))
+    status(entries[0].error, true);
+  else if (entries.length)
+    status(
+      result?.cached ? "Fit complete. Reused unchanged fits." : "Fit complete.",
+    );
+  else status("Select a model to fit.");
+  busy();
 }
 function loadSample() {
   clearPreview();
@@ -133,63 +285,76 @@ function requestSnapshot(action = "fit") {
   };
 }
 function run(action = "fit") {
+  if (action === "fit") {
+    clearTimeout(automaticTimer);
+    automaticTimer = null;
+  }
   if (action !== "preview" && tableDirty()) {
     status("Apply table edits before fitting or suggesting models.", true);
     activateTab("data");
     return;
   }
-  const models = [...document.querySelectorAll("#models input:checked")].map(
-    (el) => el.value,
-  );
-  if (action === "fit" && $("configuration-error").textContent) {
-    status($("configuration-error").textContent, true);
-    return;
-  }
-  if (
-    action === "fit" &&
-    !models.length &&
-    !getInstances().some((item) => item.enabled)
-  ) {
-    status("Select at least one model.", true);
-    return;
-  }
-  if (action === "fit" && !$("degree").checkValidity()) {
-    $("degree").reportValidity();
-    return;
-  }
-  if (["fit", "suggest"].includes(action)) activateTab("fit");
-  if (!["profile", "bootstrap"].includes(action)) {
-    latestResult = null;
-    setDiagnostics(null);
-    $("results").replaceChildren();
+  if (action === "fit") {
+    if ($("configuration-error").textContent) {
+      status($("configuration-error").textContent, true);
+      return;
+    }
+    if (!$("degree").checkValidity()) {
+      $("degree").reportValidity();
+      return;
+    }
+    cancelAuxiliary();
     $("suggestions-panel").hidden = true;
-    setAdvanced(null);
+    activateTab("fit");
+    fits.sync(requestSnapshot(), { force: true });
+    busy();
+    return;
   }
-  busy(true);
+  cancelAuxiliary();
+  const job = pool.submit(requestSnapshot(action), {
+    onProgress: (data) => {
+      if (auxiliary === job)
+        status(`${data.message}: ${data.done}/${data.total}`);
+    },
+  });
+  auxiliary = job;
+  busy();
   status(
     action === "suggest"
       ? "Evaluating candidate models on held-out data…"
-      : "Fitting candidate models locally…",
+      : action === "preview"
+        ? "Validating data…"
+        : "Running advanced inference…",
   );
-  worker.postMessage(requestSnapshot(action));
+  job.promise
+    .then(
+      async (result) => {
+        if (auxiliary !== job) return;
+        auxiliary = null;
+        busy();
+        if (result.analysis) {
+          receiveAnalysis(result.analysis);
+          status("Advanced inference complete.");
+        } else if (result.preview) {
+          renderPreview(result.preview, () => {
+            invalidate();
+            status("Table has unapplied edits. Apply before fitting.");
+          });
+          status("Data preview ready.");
+        } else await displayResult(result);
+      },
+      (error) => {
+        if (auxiliary !== job) return;
+        auxiliary = null;
+        busy();
+        if (!(error instanceof CancelledError)) status(error.message, true);
+      },
+    )
+    .catch((error) => status(error.message, true));
 }
 async function displayResult(result) {
-  latestResult = result;
-  await draw(
-    result.x,
-    result.y,
-    result.results
-      .filter((r) => !r.error)
-      .map((r) => ({
-        x: r.curve_x,
-        y: r.curve_y,
-        label: r.label || r.name,
-        id: r.id,
-        family: r.name,
-        inference: r.inference,
-      })),
-    { sigma_x: result.sigma_x, sigma_y: result.sigma_y },
-  );
+  latestResult = result.x.length ? result : null;
+  const drawing = plotResult(result);
   $("count").textContent = `${result.x.length} observations`;
   $("dataset-summary").textContent =
     `${result.x.length} validated observations`;
@@ -211,74 +376,22 @@ async function displayResult(result) {
     });
     status("Suggestions ready. Review the scores before choosing models.");
   } else {
+    const selected = $("diagnostic-model").value;
     render(result);
     setDiagnostics(result);
+    if (
+      [...$("diagnostic-model").options].some((item) => item.value === selected)
+    )
+      $("diagnostic-model").value = selected;
     setAdvanced(result);
-    status(
-      result.cached ? "Fit complete. Reused unchanged fits." : "Fit complete.",
-    );
+    drawDiagnostics();
   }
+  await drawing;
 }
 function start(auto = false) {
-  worker?.terminate();
-  ready = false;
-  $("fit").disabled = true;
-  $("fit").textContent = "Preparing Python…";
-  $("suggest").disabled = true;
-  $("preview-data").disabled = true;
-  worker = new Worker(new URL("./worker.mjs", import.meta.url), {
-    type: "module",
-  });
-  worker.onmessage = async ({ data }) => {
-    if (data.type === "progress") {
-      status(`${data.message}: ${data.done}/${data.total}`);
-      return;
-    }
-    if (data.type === "ready") {
-      ready = true;
-      $("fit").textContent = "Run fit";
-      busy(false);
-      status("Scientific runtime ready.");
-      if (auto) run();
-    } else if (data.type === "result") {
-      busy(false);
-      try {
-        if (data.result.analysis) {
-          receiveAnalysis(data.result.analysis);
-          status("Advanced inference complete.");
-          return;
-        }
-        if (data.result.preview) {
-          renderPreview(data.result.preview, () => {
-            invalidate();
-            status("Table has unapplied edits. Apply before fitting.");
-          });
-          status("Data preview ready.");
-          return;
-        }
-        await displayResult(data.result);
-      } catch (error) {
-        status(error.message, true);
-      }
-    } else {
-      busy(false);
-      status(data.error, true);
-      if (data.type === "fatal") {
-        ready = false;
-        $("suggest").disabled = true;
-        $("preview-data").disabled = true;
-        $("fit").disabled = false;
-        $("fit").textContent = "Retry loading Python";
-      }
-    }
-  };
-  worker.onerror = () => {
-    ready = false;
-    busy(false);
-    $("fit").disabled = false;
-    $("fit").textContent = "Retry loading Python";
-    status("Worker failed. Check your network connection and retry.", true);
-  };
+  pool.warmup();
+  busy();
+  if (auto) run();
 }
 $("edit-data").onclick = () => activateTab("data");
 $("preview-data").onclick = () => run("preview");
@@ -301,10 +414,26 @@ $("apply-data").onclick = () => {
 $("suggest").onclick = () => run("suggest");
 $("fit").onclick = () => (ready ? run() : start(true));
 $("cancel").onclick = () => {
-  worker.terminate();
-  busy(false);
-  status("Fit cancelled. Restarting Python…");
-  start();
+  clearTimeout(automaticTimer);
+  automaticTimer = null;
+  cancelAuxiliary();
+  fits.cancelAll();
+  status("Fitting stopped. Completed curves retained.");
+  busy();
+};
+$("auto-fit").onchange = () => {
+  if ($("auto-fit").checked) {
+    // Enabling automatic mode is an explicit request to resume cancelled fits.
+    if (!tableDirty() && !$("configuration-error").textContent) {
+      fits.sync(requestSnapshot(), { retryCancelled: true });
+      busy();
+    }
+  } else {
+    clearTimeout(automaticTimer);
+    automaticTimer = null;
+    fits.cancelAll();
+    busy();
+  }
 };
 $("sample").onclick = loadSample;
 $("upload").onchange = async (event) => {
@@ -327,7 +456,23 @@ document.querySelectorAll(".inputs").forEach((container) =>
       event.target.closest(".session-controls")
     )
       return;
-    if (event.target.id === "config-model") return;
+    if (
+      ["config-model", "instance-template", "auto-fit"].includes(
+        event.target.id,
+      ) ||
+      event.target.closest("#instances-list")
+    )
+      return;
+    if (["x-label", "y-label", "x-unit", "y-unit"].includes(event.target.id)) {
+      plotResult(latestResult);
+      return;
+    }
+    if (["validation", "validation-groups"].includes(event.target.id)) {
+      $("suggestions-panel").hidden = true;
+      cancelAuxiliary();
+      busy();
+      return;
+    }
     if (
       [
         "data",
@@ -342,7 +487,7 @@ document.querySelectorAll(".inputs").forEach((container) =>
     ) {
       clearPreview();
     }
-    invalidate();
+    invalidate({ immediate: event.target.type === "checkbox" });
   }),
 );
 function updateUncertainties() {
@@ -366,24 +511,7 @@ $("use-covariance").addEventListener("change", updateUncertainties);
 $("custom-enabled").addEventListener("change", () => {
   $("custom-fields").hidden = !$("custom-enabled").checked;
 });
-$("band-mode").onchange = () => {
-  if (latestResult)
-    draw(
-      latestResult.x,
-      latestResult.y,
-      latestResult.results
-        .filter((r) => !r.error)
-        .map((r) => ({
-          x: r.curve_x,
-          y: r.curve_y,
-          label: r.label || r.name,
-          id: r.id,
-          family: r.name,
-          inference: r.inference,
-        })),
-      { sigma_x: latestResult.sigma_x, sigma_y: latestResult.sigma_y },
-    );
-};
+$("band-mode").onchange = () => plotResult(latestResult);
 $("validation").onchange = () =>
   ($("validation-groups-label").hidden = $("validation").value !== "grouped");
 const buildInfo = fetch(new URL("../build-info.json", import.meta.url))
@@ -397,6 +525,7 @@ function settingsSnapshot() {
     x_unit: $("x-unit").value,
     y_unit: $("y-unit").value,
     band_mode: $("band-mode").value,
+    auto_fit: $("auto-fit").checked,
   };
 }
 $("save-session").onclick = async () => {
@@ -408,7 +537,9 @@ $("save-session").onclick = async () => {
       await buildInfo,
     );
     downloadSession(session);
-    $("session-status").textContent = "Session saved.";
+    $("session-status").textContent = latestResult?.partial
+      ? "Session saved with completed fits; some candidates are unfinished."
+      : "Session saved.";
   } catch (error) {
     $("session-status").textContent = error.message;
   }
@@ -421,8 +552,14 @@ $("load-session").onchange = async (event) => {
     const saved = await readSession(await file.text());
     const s = saved.settings,
       r = s.request;
+    changesSuspended = true;
+    clearTimeout(automaticTimer);
+    automaticTimer = null;
+    cancelAuxiliary();
+    fits.clear();
     clearPreview();
-    invalidate();
+    clearView();
+    $("auto-fit").checked = s.auto_fit ?? true;
     for (const [id, key] of [
       ["data", "text"],
       ["format", "format"],
@@ -487,6 +624,9 @@ $("load-session").onchange = async (event) => {
     activateTab("fit");
   } catch (error) {
     $("session-status").textContent = error.message;
+  } finally {
+    changesSuspended = false;
+    busy();
   }
 };
 $("recompute-session").onclick = () => {
@@ -509,10 +649,13 @@ setupInstances((name) => ({
   },
   options: modelOptions()[name] || { starts: 1 },
 }));
-document.addEventListener("instances-changed", () => invalidate());
+document.addEventListener("instances-changed", (event) =>
+  invalidate({ immediate: event.detail?.immediate }),
+);
 setupTabs();
 $("diagnostic-model").onchange = drawDiagnostics;
 $("diagnostic-mode").onchange = drawDiagnostics;
 document.addEventListener("workspace-tab", drawDiagnostics);
+changesSuspended = false;
 loadSample();
 start(true);

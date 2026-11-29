@@ -21,7 +21,10 @@ Python 3.12+ environment. `just build` replaces dist/, including wheels stored t
 Python regression cases cover analytic weighted covariance and Deming fits,
 local X/Y covariance, bounds and fixed parameters, narrow peaks, ill-conditioned
 designs, nearly redundant parameters and extreme uncertainty ratios. Node tests
-cover CSV serialization and session validation/checksums.
+cover CSV serialization, session validation/checksums, concurrent worker limits,
+queued/running cancellation, cache reuse, candidate isolation and stale-result
+races. Fake worker tests deliberately deliver replies after termination and
+cancel after completion has been queued to verify neither can publish stale fits.
 
 Browser checks run automatically on pushes, pull requests, manual dispatch and
 daily at 04:23 UTC. CI builds Chromium from the committed nixpkgs revision.
@@ -45,7 +48,8 @@ a CDN outage can fail browser CI independently of offline unit checks.
 
 A second acceptance suite covers Chromium, Firefox and WebKit with real
 Pyodide/SciPy, independent candidate instances, correlated errors, profiles,
-bootstrap, robust loss, caching, saved analyses and cancellation. On x86-64 Linux:
+bootstrap, robust loss, caching, saved analyses, automatic selection/addition,
+debounced custom edits, manual mode and individual/global cancellation. On x86-64 Linux:
 
 ```sh
 just build-offline
@@ -86,7 +90,11 @@ Session JSON uses format `curfew-session`, schema version 1. It contains the raw
 input and parsing choices, custom expression/parameter order, model selections,
 initial/bound/fixed/loss options, starts, independent candidate instances, optional
 custom names, covariance matrices, validation groups, units, band selection,
-saved results/analyses and runtime versions. A SHA-256 checksum detects changed settings;
+saved results/analyses and runtime versions. The automatic-fit preference is
+optional for older sessions. Restoring a session never launches fits implicitly;
+results remain historical until explicitly recomputed or an input changes.
+Sessions saved while jobs are unfinished retain only completed results and mark
+the result payload `partial: true`; pending tasks are not resumed on import. A SHA-256 checksum detects changed settings;
 it is not an authenticity signature or a scientific verification of results.
 Files are validated before applying them and stay local. Unsupported versions,
 malformed numeric arrays and unsafe object keys are rejected. Loaded results

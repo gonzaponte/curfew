@@ -135,6 +135,8 @@ export function validateSession(value) {
   finiteTree(value);
   const s = value.settings,
     r = s?.request;
+  if (s?.auto_fit !== undefined)
+    check(typeof s.auto_fit === "boolean", "automatic fitting");
   check(
     r && typeof r.text === "string" && r.text.length <= 5_000_000,
     "missing or oversized dataset",

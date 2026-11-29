@@ -50,6 +50,32 @@ try {
             ? route.continue()
             : route.abort(),
         );
+      await page.addInitScript(() => {
+        const NativeWorker = window.Worker;
+        window.fitWorkerEvents = [];
+        window.holdCandidateFits = false;
+        window.Worker = class extends NativeWorker {
+          postMessage(request, ...args) {
+            window.fitWorkerEvents.push({
+              type: "request",
+              action: request.action,
+              models: request.models,
+              instances: request.instances?.map((item) => item.id),
+            });
+            if (
+              window.holdCandidateFits &&
+              request.action === "fit" &&
+              request.instances?.length
+            )
+              return;
+            super.postMessage(request, ...args);
+          }
+          terminate() {
+            window.fitWorkerEvents.push({ type: "terminate" });
+            super.terminate();
+          }
+        };
+      });
       await page.goto(`${origin}/${directory}/`);
       const complete = async () => {
         await page.waitForFunction(
@@ -70,6 +96,123 @@ try {
       };
       await complete();
       assert.equal(await page.locator(".result").count(), 2);
+      // User selections/additions run automatically; unrelated completed fits are retained.
+      const requestCount = () =>
+        page.evaluate(
+          () =>
+            window.fitWorkerEvents.filter((e) => e.type === "request").length,
+        );
+      let before = await requestCount();
+      await page.locator('#models input[value="polynomial"]').check();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(".result").length === 3 &&
+          document
+            .getElementById("status")
+            .textContent.includes("Fit complete"),
+      );
+      assert.equal(await requestCount(), before + 1);
+      await page.locator('#models input[value="polynomial"]').uncheck();
+      await page.waitForFunction(
+        () => document.querySelectorAll(".result").length === 2,
+      );
+      assert.equal(await requestCount(), before + 1);
+      await page.evaluate(() => {
+        document.getElementById("instance-template").closest("details").open =
+          true;
+      });
+      await page.locator("#instance-template").selectOption("linear");
+      before = await requestCount();
+      await page.locator("#add-instance").click();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(".result").length === 3 &&
+          document
+            .getElementById("status")
+            .textContent.includes("Fit complete"),
+      );
+      assert.equal(await requestCount(), before + 1);
+      const firstInstance = await page
+        .locator("#instances-list details")
+        .first();
+      await firstInstance.locator("summary").click();
+      await firstInstance
+        .getByRole("button", { name: "Remove candidate" })
+        .click();
+      await page.waitForFunction(
+        () => document.querySelectorAll(".result").length === 2,
+      );
+      // Hold a candidate request before dispatch to make per-job cancellation deterministic.
+      await page.evaluate(() => {
+        window.holdCandidateFits = true;
+      });
+      await page.locator("#add-instance").click();
+      await page.locator('.fit-job[data-state="running"] button').click();
+      await page.waitForFunction(() =>
+        document.querySelector('.fit-job[data-state="cancelled"]'),
+      );
+      assert.equal(await page.locator(".result").count(), 2);
+      assert(
+        await page.evaluate(() =>
+          window.fitWorkerEvents.some((e) => e.type === "terminate"),
+        ),
+      );
+      await page.waitForTimeout(500);
+      assert.equal(
+        await page.locator('.fit-job[data-state="cancelled"]').count(),
+        1,
+      );
+      await page.evaluate(() => {
+        window.holdCandidateFits = false;
+      });
+      await page.locator("#auto-fit").uncheck();
+      await page.locator("#auto-fit").check();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(".result").length === 3 &&
+          document
+            .getElementById("status")
+            .textContent.includes("Fit complete"),
+      );
+      await page.evaluate(async () => {
+        const { restoreInstances } = await import("./js/instances.mjs");
+        restoreInstances([]);
+      });
+      await complete();
+      // Turning automatic fitting off leaves selections pending until Run fit.
+      await page.locator("#auto-fit").uncheck();
+      before = await requestCount();
+      await page.locator('#models input[value="polynomial"]').check();
+      await page.waitForTimeout(500);
+      assert.equal(await requestCount(), before);
+      assert.equal(
+        await page.locator('.fit-job[data-state="waiting"]').count(),
+        1,
+      );
+      await page.locator("#fit").click();
+      await complete();
+      await page.locator('#models input[value="polynomial"]').uncheck();
+      await page.locator("#auto-fit").check();
+      await complete();
+      // Applying edited data keeps the automatic refit scheduled alongside preview.
+      await page.locator("#tab-data").click();
+      await page.locator("#preview-data").click();
+      await page.waitForFunction(() =>
+        document
+          .getElementById("status")
+          .textContent.includes("Data preview ready"),
+      );
+      await page
+        .getByRole("textbox", { name: "Observation 1, column 1", exact: true })
+        .fill("2.11");
+      assert.equal(await page.locator(".result").count(), 0);
+      await page.locator("#apply-data").click();
+      await complete();
+      assert.equal(
+        await page.evaluate(() => document.getElementById("plot").data[0].y[0]),
+        2.11,
+      );
+      await page.locator("#tab-fit").click();
       // Identical numerical inputs hit the worker cache, even after diagnostics change.
       await page.locator("#fit").click();
       await complete();
@@ -108,6 +251,7 @@ try {
         document.getElementById("custom-fields").hidden = false;
         const values = {
           data: "X Y\n0 1.1\n1 2.9\n2 5.2\n3 6.8\n4 9.1\n5 10.9",
+          format: "table",
           "custom-expression": "a*x+b",
           "custom-name": "Response τ <sample>",
           "custom-parameters": "a,b",
@@ -132,6 +276,29 @@ try {
       });
       await complete();
       assert.equal(await page.locator(".result").count(), 2);
+      // Editing a custom expression debounces and refits only that candidate.
+      before = await requestCount();
+      await page.locator("#custom-expression").fill("a*x+b+1");
+      await page.locator("#custom-expression").fill("a*x+b+2");
+      await page.locator("#custom-expression").fill("a*x+b+0");
+      await page.waitForFunction(
+        () =>
+          document.querySelector('.result[data-model="custom"] .equation')
+            ?.textContent === "y = a*x+b+0" &&
+          document
+            .getElementById("status")
+            .textContent.includes("Fit complete"),
+      );
+      assert.equal(await requestCount(), before + 1);
+      await page.locator("#custom-expression").fill("a*x+b");
+      await page.waitForFunction(
+        () =>
+          document.querySelector('.result[data-model="custom"] .equation')
+            ?.textContent === "y = a*x+b" &&
+          document
+            .getElementById("status")
+            .textContent.includes("Fit complete"),
+      );
       assert.equal(
         await page.locator('.result[data-model="custom"] h3').textContent(),
         "Response τ <sample>",
@@ -226,7 +393,7 @@ try {
         await page.locator("#results").textContent(),
         /Loss minimum/,
       );
-      // Cancellation terminates even synchronous scientific work, then initializes afresh.
+      // Cancellation terminates synchronous scientific work and retains completed fits.
       await page.locator("#tab-diagnostics").click();
       await page.evaluate(() => {
         document.getElementById("bootstrap-count").value = "2000";
@@ -235,8 +402,9 @@ try {
       await page.locator("#cancel").click();
       await page.waitForFunction(
         () =>
-          document.getElementById("status").textContent ===
-          "Scientific runtime ready.",
+          document
+            .getElementById("status")
+            .textContent.includes("Fitting stopped"),
         null,
         { timeout: 180_000 },
       );
@@ -250,7 +418,7 @@ try {
         fullPage: true,
       });
       console.log(
-        `${name}: fit, cache, instances, correlated errors, profile, bootstrap, session, robust loss and cancellation passed${offline ? " with external network blocked" : ""}`,
+        `${name}: automatic parallel fits, per-job cancellation, manual mode, cache, instances, correlated errors, profiles, bootstrap and sessions passed${offline ? " with external network blocked" : ""}`,
       );
       await context.close();
     } finally {

@@ -6,8 +6,10 @@ export function restoreInstances(value) {
   items = structuredClone(value || []);
   render();
 }
-function changed() {
-  document.dispatchEvent(new Event("instances-changed"));
+function changed(immediate = false) {
+  document.dispatchEvent(
+    new CustomEvent("instances-changed", { detail: { immediate } }),
+  );
 }
 function input(label, value, update, multiline = false) {
   const wrap = document.createElement("label");
@@ -35,7 +37,7 @@ function render() {
     enabled.checked = item.enabled;
     enabled.oninput = () => {
       item.enabled = enabled.checked;
-      changed();
+      changed(true);
     };
     const label = document.createElement("label");
     label.append(enabled, document.createTextNode("Include in comparison"));
@@ -95,7 +97,7 @@ function render() {
     details.append(remove);
     root.append(details);
   });
-  changed();
+  changed(true);
 }
 export function setupInstances(defaults) {
   document.getElementById("add-instance").onclick = () => {

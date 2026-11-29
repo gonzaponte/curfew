@@ -174,12 +174,17 @@ a * exp(b*x) + c</textarea>
               stay together. Group labels are comma-separated.
             </p>
           </details>
+          <label class="auto-fit-control"
+            ><input id="auto-fit" type="checkbox" checked />Fit
+            automatically</label
+          >
           <button class="primary" id="fit" disabled>Preparing Python…</button
           ><button id="suggest" disabled>Suggest models</button
-          ><button id="cancel" hidden>Cancel</button>
+          ><button id="cancel" hidden>Cancel all</button>
           <p id="status" role="status" aria-live="polite">
             Loading the scientific runtime. First load may take a minute.
           </p>
+          <div id="fit-jobs" aria-label="Background fits"></div>
         </section>
         <div class="analysis">
           <nav role="tablist" aria-label="Analysis views" class="tabs">
