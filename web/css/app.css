@@ -499,8 +499,8 @@ a:focus-visible {
 }
 #custom-fields {
   border-top: 1px solid var(--border);
-  padding-top: 8px;
-  margin: 12px 0 20px;
+  padding-top: 10px;
+  margin: 10px 0 14px;
 }
 #suggest {
   width: 100%;
@@ -637,4 +637,69 @@ a:focus-visible {
   flex-shrink: 0;
   padding: 4px 8px;
   font-size: 0.75rem;
+}
+
+#custom-fields .custom-field + .custom-field {
+  margin-top: 10px;
+}
+.custom-field-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.custom-field-heading label {
+  margin: 0;
+}
+#custom-fields input,
+#custom-fields textarea {
+  padding: 7px 9px;
+  font-size: 0.875rem;
+}
+#custom-fields textarea {
+  line-height: 1.5;
+}
+.field-help {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.help-marker {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: help;
+}
+.help-tooltip {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  right: 0;
+  width: min(270px, calc(100vw - 76px));
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--inset);
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  box-shadow: 0 6px 18px #0005;
+  visibility: hidden;
+  pointer-events: none;
+}
+.field-help:hover .help-tooltip,
+.field-help:focus-within .help-tooltip,
+.field-help.is-open .help-tooltip {
+  visibility: visible;
+  pointer-events: auto;
+}
+.field-help.is-dismissed .help-tooltip {
+  visibility: hidden;
+  pointer-events: none;
 }

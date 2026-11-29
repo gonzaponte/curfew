@@ -276,6 +276,23 @@ try {
       });
       await complete();
       assert.equal(await page.locator(".result").count(), 2);
+      // Compact help stays out of the layout and is available by hover/focus/click.
+      const expressionHelp = page.locator("#custom-help");
+      const helpMarker = page.locator(".field-help:has(#custom-help) button");
+      assert.equal(await expressionHelp.isVisible(), false);
+      assert((await page.locator("#custom-fields").boundingBox()).height < 340);
+      await helpMarker.hover();
+      assert(await expressionHelp.isVisible());
+      assert.match(await expressionHelp.textContent(), /natural logarithms/);
+      await helpMarker.press("Escape");
+      assert.equal(await expressionHelp.isVisible(), false);
+      await page.locator("#custom-name").focus();
+      await page.mouse.move(0, 0);
+      await helpMarker.focus();
+      assert(await expressionHelp.isVisible());
+      await helpMarker.click();
+      await page.locator("#custom-name").click();
+      assert.equal(await expressionHelp.isVisible(), false);
       // Editing a custom expression debounces and refits only that candidate.
       before = await requestCount();
       await page.locator("#custom-expression").fill("a*x+b+1");
@@ -523,6 +540,18 @@ try {
           () => document.documentElement.scrollWidth <= window.innerWidth + 1,
         ),
       );
+      await page.locator(".field-help:has(#custom-help) button").click();
+      assert(await expressionHelp.isVisible());
+      const tooltipBounds = await expressionHelp.boundingBox();
+      assert(
+        tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 391,
+      );
+      await page.screenshot({
+        path: `.cache/screenshots/${name}-custom-help-mobile.png`,
+        fullPage: true,
+      });
+      await page.locator("#custom-name").click();
+      assert.equal(await expressionHelp.isVisible(), false);
       assert.deepEqual(errors, []);
       await context.close();
     } finally {

@@ -53,33 +53,118 @@
             >
           </fieldset>
           <div id="custom-fields" hidden>
-            <label for="custom-name">Function name (optional)</label>
-            <input id="custom-name" maxlength="80" placeholder="Custom" />
-            <label for="custom-expression">Function y = f(x)</label>
-            <textarea
-              id="custom-expression"
-              rows="3"
-              spellcheck="false"
-              aria-describedby="custom-help"
-            >
+            <div class="custom-field">
+              <div class="custom-field-heading">
+                <label for="custom-name">Name (optional)</label>
+                <span class="field-help">
+                  <button
+                    type="button"
+                    class="help-marker"
+                    aria-label="Help for Name (optional)"
+                    aria-describedby="custom-name-help"
+                  >
+                    ?
+                  </button>
+                  <span
+                    id="custom-name-help"
+                    class="help-tooltip"
+                    role="tooltip"
+                    >Optional display name for this function. Leave blank to use
+                    Custom.</span
+                  >
+                </span>
+              </div>
+              <input
+                id="custom-name"
+                maxlength="80"
+                placeholder="Custom"
+                aria-describedby="custom-name-help"
+              />
+            </div>
+            <div class="custom-field">
+              <div class="custom-field-heading">
+                <label for="custom-expression">Function y = f(x)</label>
+                <span class="field-help">
+                  <button
+                    type="button"
+                    class="help-marker"
+                    aria-label="Help for Function y = f(x)"
+                    aria-describedby="custom-help"
+                  >
+                    ?
+                  </button>
+                  <span id="custom-help" class="help-tooltip" role="tooltip"
+                    >Use + − * / ** and parentheses. Functions: exp, log, log10,
+                    sqrt, sin, cos, tan, abs, sinh, cosh, tanh. Constants: pi,
+                    e. Use x as the independent variable, ** for powers and log
+                    for natural logarithms.</span
+                  >
+                </span>
+              </div>
+              <textarea
+                id="custom-expression"
+                rows="2"
+                spellcheck="false"
+                aria-describedby="custom-help"
+              >
 a * exp(b*x) + c</textarea>
-            <label for="custom-parameters">Parameters, in order</label>
-            <input
-              id="custom-parameters"
-              value="a, b, c"
-              spellcheck="false"
-              aria-describedby="custom-parameter-help"
-            />
-            <p id="custom-parameter-help" class="hint">
-              Comma-separated names; use x as the independent variable.
-            </p>
-            <label for="custom-initial">Initial values, same order</label>
-            <input id="custom-initial" value="2, 0.5, 0" spellcheck="false" />
-            <p id="custom-help" class="hint">
-              Use + − * / ** and parentheses. Functions: exp, log, log10, sqrt,
-              sin, cos, tan, abs, sinh, cosh, tanh. Constants: pi, e. Use ** for
-              powers and log for natural logarithms.
-            </p>
+            </div>
+            <div class="custom-field">
+              <div class="custom-field-heading">
+                <label for="custom-parameters">Parameters</label>
+                <span class="field-help">
+                  <button
+                    type="button"
+                    class="help-marker"
+                    aria-label="Help for Parameters"
+                    aria-describedby="custom-parameter-help"
+                  >
+                    ?
+                  </button>
+                  <span
+                    id="custom-parameter-help"
+                    class="help-tooltip"
+                    role="tooltip"
+                    >Comma-separated parameter names, in order (for example a,
+                    b, c). Use x as the independent variable.</span
+                  >
+                </span>
+              </div>
+              <input
+                id="custom-parameters"
+                value="a, b, c"
+                spellcheck="false"
+                aria-describedby="custom-parameter-help"
+              />
+            </div>
+            <div class="custom-field">
+              <div class="custom-field-heading">
+                <label for="custom-initial">Initial values</label>
+                <span class="field-help">
+                  <button
+                    type="button"
+                    class="help-marker"
+                    aria-label="Help for Initial values"
+                    aria-describedby="custom-initial-help"
+                  >
+                    ?
+                  </button>
+                  <span
+                    id="custom-initial-help"
+                    class="help-tooltip"
+                    role="tooltip"
+                    >One finite initial value per parameter, in the same order
+                    as the parameter names (for example 2, 0.5, 0).</span
+                  >
+                </span>
+              </div>
+              <input
+                id="custom-initial"
+                value="2, 0.5, 0"
+                spellcheck="false"
+                aria-describedby="custom-initial-help"
+              />
+            </div>
           </div>
           <label
             >Polynomial degree<input

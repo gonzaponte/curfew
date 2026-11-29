@@ -1,3 +1,4 @@
+import { setupHelpers } from "./helpers.mjs";
 import { WorkerPool, CancelledError } from "./worker-pool.mjs";
 import { FitJobs } from "./fit-jobs.mjs";
 import { setupAdvanced, setAdvanced, receiveAnalysis } from "./advanced.mjs";
@@ -633,6 +634,7 @@ $("recompute-session").onclick = () => {
   activateTab("fit");
   run();
 };
+setupHelpers();
 setupAdvanced(run);
 setupConfiguration(getInstances);
 setupInstances((name) => ({
